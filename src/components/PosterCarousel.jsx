@@ -5,7 +5,6 @@ import { apiRequest } from '../lib/apiClient';
 import RiskFactorPoster from './RiskFactorPoster';
 import PosterFooterOverlay from './PosterFooterOverlay';
 import PosterFieldsOverlay from './PosterFieldsOverlay';
-import BottomSheetSelect from './BottomSheetSelect';
 import { fitPosterScale } from '../lib/posterFooterLayout';
 import styles from './PosterCarousel.module.css';
 
@@ -143,58 +142,6 @@ export function PosterPage({
     >
       <span className={styles.blankSheen} aria-hidden="true" />
       <span className={styles.blankLabel}>{label}</span>
-    </div>
-  );
-}
-
-function Dropdowns({
-  festival,
-  slides,
-  safeIndex,
-  generalPosters,
-  generalSelectValue,
-  onFestivalChange,
-  onGeneralChange,
-}) {
-  return (
-    <div className={styles.dropdowns}>
-      <label className={styles.dropdownField}>
-        <span className={styles.dropdownLabel}>Festival</span>
-        <select
-          className={styles.dropdown}
-          value={slides[safeIndex]?.kind === 'festival' && festival ? festival.id : ''}
-          onChange={onFestivalChange}
-          disabled={!festival}
-        >
-          {!festival && <option value="">No festival this month</option>}
-          {festival && (
-            <>
-              <option value="" disabled>
-                Choose festival
-              </option>
-              <option value={festival.id}>{festival.festivalName}</option>
-            </>
-          )}
-        </select>
-      </label>
-
-      <label className={styles.dropdownField}>
-        <span className={styles.dropdownLabel}>General</span>
-        <select
-          className={styles.dropdown}
-          value={generalSelectValue}
-          onChange={onGeneralChange}
-        >
-          <option value="" disabled>
-            Choose poster
-          </option>
-          {generalPosters.map((poster, index) => (
-            <option key={poster.id} value={String(index)}>
-              Poster-{index + 1}
-            </option>
-          ))}
-        </select>
-      </label>
     </div>
   );
 }
@@ -395,6 +342,9 @@ export default function PosterCarousel({
   selectedIds = [],
   onSelectedIdsChange,
   selectionEnabled = false,
+  // Category ('all' or a name) and month ('' = every month), chosen in the side panel.
+  filter = 'all',
+  month: selectedMonth = '',
   doctorFields = {
     clinicName: '',
     doctorName: '',
@@ -403,24 +353,7 @@ export default function PosterCarousel({
     logo: null,
   },
 }) {
-  const [filter, setFilter] = useState('all');
-  const [selectedMonth, setSelectedMonth] = useState('');
   const [masterPosters, setMasterPosters] = useState([]);
-  const [categories, setCategories] = useState([]);
-
-  useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const res = await apiRequest('/categories');
-        if (res.categories) {
-          setCategories(res.categories);
-        }
-      } catch (err) {
-        console.error('Error fetching categories:', err);
-      }
-    };
-    fetchCategories();
-  }, []);
 
   useEffect(() => {
     const fetchMasterPosters = async () => {
@@ -507,56 +440,6 @@ export default function PosterCarousel({
 
   return (
     <div className={styles.carousel}>
-      <div className={styles.categoryRow}>
-        <button
-          type="button"
-          className={`${styles.categoryBtn} ${filter.toLowerCase() === 'all' ? styles.categoryBtnActive : ''}`}
-          onClick={() => {
-            setFilter('all');
-            onIndexChange?.(0);
-          }}
-        >
-          All Categories
-        </button>
-        {categories.map((cat) => {
-          const catName = cat.name;
-          const isActive = filter.toLowerCase() === catName.toLowerCase();
-          return (
-            <button
-              key={cat._id || catName}
-              type="button"
-              className={`${styles.categoryBtn} ${isActive ? styles.categoryBtnActive : ''}`}
-              onClick={() => {
-                setFilter(catName);
-                onIndexChange?.(0);
-              }}
-            >
-              {catName}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className={styles.categoryRow} style={{ justifyContent: 'flex-end' }}>
-        <div style={{ width: '150px' }}>
-          <BottomSheetSelect
-            className={styles.compactDropdown}
-            value={selectedMonth}
-            onChange={(e) => {
-              setSelectedMonth(e.target.value);
-              onIndexChange?.(0);
-            }}
-          options={[
-            { value: '', label: 'Select Month' },
-            ...['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map(m => ({ value: m, label: m }))
-          ]}
-          placeholder="Select Month"
-        />
-        </div>
-      </div>
-
-
-
       {slides.length === 0 ? (
         <div style={{ padding: '60px 20px', textAlign: 'center', color: 'var(--color-text-muted)', background: 'linear-gradient(180deg, #f4f9fc 0%, var(--color-surface) 100%)', borderRadius: 16, border: '1px solid rgba(31, 111, 159, 0.14)' }}>
           No previews available in this category yet.

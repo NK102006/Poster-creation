@@ -7,6 +7,7 @@ import PosterDesigner from './PosterDesigner';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 const columns = [
   {
     title: 'Poster',
@@ -158,6 +159,7 @@ export default function MasterPostersBoard({ onContextChange }) {
         bottomEnd: 'paging',
       }
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const actionEl = event.target.closest('[data-action]');

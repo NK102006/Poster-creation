@@ -1,51 +1,86 @@
 .container {
   position: relative;
   width: 100%;
+  min-width: 0;
 }
 
 .mockInput {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
-  padding: 10px 12px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  min-height: 44px;
+  padding: 10px 14px;
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-card-border, #e6ecf6);
+  border-radius: var(--radius-sm, 12px);
   font-family: inherit;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   box-sizing: border-box;
   transition: border-color 0.2s, box-shadow 0.2s;
+  outline: none;
 }
 
 .mockInput:hover {
-  border-color: #aaa;
+  border-color: var(--color-accent-soft, #93c5fd);
 }
 
+.mockInput:focus-visible,
 .mockInput.active {
-  border-color: #007bff;
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.1);
+  border-color: var(--color-accent, #3b82f6);
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(59, 130, 246, 0.3));
 }
 
 .mockInput.disabled {
-  background-color: #f5f5f5;
-  color: #999;
+  background-color: var(--color-surface-soft, #f4f7fc);
+  color: var(--color-text-muted, #55658a);
   cursor: not-allowed;
 }
 
+.valueRow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.valueText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .placeholder {
-  color: #888;
+  color: var(--color-text-muted, #55658a);
 }
 
 .value {
-  color: #333;
+  color: var(--color-text, #0b1b3a);
+}
+
+.dot {
+  flex: none;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.caption {
+  display: none;
 }
 
 .chevron {
+  flex: none;
   width: 16px;
   height: 16px;
-  color: #666;
+  color: var(--color-text-muted, #55658a);
   transition: transform 0.2s ease;
 }
 
@@ -55,51 +90,152 @@
 
 .dropdownMenu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 0;
   width: 100%;
-  max-height: 250px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 1px rgba(0, 0, 0, 0.2);
+  max-height: min(280px, 50vh);
+  background: var(--color-surface, #fff);
+  border-radius: 16px;
+  box-shadow: var(--shadow-float, 0 24px 50px -18px rgba(11, 27, 58, 0.45)), 0 0 0 1px var(--color-line, #e6ecf6);
   overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 1000;
-  padding: 8px 0;
-  animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 6px;
+  box-sizing: border-box;
+  animation: popIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dropdownMenu.menuUp {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.alignRight .dropdownMenu {
+  left: auto;
+  right: 0;
 }
 
 .option {
-  padding: 10px 16px;
-  font-size: 15px;
-  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--color-text, #0b1b3a);
   cursor: pointer;
   transition: background-color 0.15s;
 }
 
 .option:hover {
-  background-color: #f5f5f5;
+  background-color: var(--color-surface-soft, #f4f7fc);
 }
 
 .option.selected {
-  background-color: rgba(0, 123, 255, 0.08);
-  color: #007bff;
-  font-weight: 500;
+  background-color: var(--color-primary-soft, #eaf1ff);
+  color: var(--color-primary, #1d4ed8);
+  font-weight: 600;
 }
 
 .noOptions {
   padding: 10px 16px;
   font-size: 14px;
-  color: #999;
+  color: var(--color-text-muted, #55658a);
   text-align: center;
 }
 
+/* —— Compact chip (phone poster filters): caption above the value —— */
+.compact .mockInput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'caption caption'
+    'value chevron';
+  align-items: center;
+  row-gap: 2px;
+  column-gap: 6px;
+  min-height: 0;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-surface-soft, #f4f7fc);
+}
+
+.compact .mockInput.active,
+.compact .mockInput:focus-visible {
+  box-shadow: var(--focus-ring, 0 0 0 3px rgba(59, 130, 246, 0.3));
+}
+
+.compact .caption {
+  grid-area: caption;
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted, #55658a);
+}
+
+.compact .valueRow {
+  grid-area: value;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.compact .dot {
+  width: 14px;
+  height: 14px;
+}
+
+.compact .chevron {
+  grid-area: chevron;
+  width: 13px;
+  height: 13px;
+}
+
+.compact .dropdownMenu {
+  width: max-content;
+  min-width: max(100%, 190px);
+  max-width: calc(100vw - 32px);
+}
+
+/* —— Pill (DataTables "Show N" page size) —— */
+.pill {
+  width: auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.pill .mockInput {
+  min-width: 76px;
+  min-height: 38px;
+  padding: 6px 12px 6px 14px;
+  border-radius: 999px;
+  background: var(--color-surface-soft, #f4f7fc);
+  border-color: var(--color-line, #e6ecf6);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pill .dropdownMenu {
+  min-width: 96px;
+}
+
 @keyframes popIn {
-  from { 
-    opacity: 0; 
-    transform: translateY(-8px);
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
-  to { 
-    opacity: 1; 
-    transform: translateY(0);
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdownMenu {
+    animation: none;
   }
 }

@@ -10,7 +10,11 @@ import Datepicker from '../components/DatePicker';
 import { isFullWidthDoctorField, sortDoctorFields } from '../lib/doctorFields';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import { useScrollToTop } from '../lib/useScrollToTop';
+import ModalPortal from '../components/ModalPortal';
+import BottomSheetSelect from '../components/BottomSheetSelect';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 const csvCell = (value) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 const POSTER_FOLDERS = ['education', 'festival', 'video'];
 
@@ -259,6 +263,7 @@ function useDataTable({ enabled, data, columns, onRowAction, emptyText }) {
       data,
       columns,
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const button = event.target.closest('button[data-action]');
@@ -321,6 +326,8 @@ export default function UsersDoctorsBoard({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPosters, setShowPosters] = useState(false);
+  // Users list → a user's doctors → one doctor: each step opens at the top.
+  useScrollToTop(selectedUser?.id ?? selectedUser?._id ?? null, selectedDoctor?.id ?? selectedDoctor?._id ?? null);
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [userForm, setUserForm] = useState({ empid: '', password: '', ownerAdmin: '' });
@@ -993,108 +1000,108 @@ export default function UsersDoctorsBoard({
       )}
 
       {showUserModal && (
-        <div className={styles.modalOverlay} onClick={closeUserModal}>
-          <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-            <h2 className={styles.modalTitle}>{editingUser ? 'Edit employee' : 'Add employee'}</h2>
-            <form onSubmit={saveUser} className={styles.form} noValidate>
-              {modalError && <p className={styles.error}>{modalError}</p>}
-              {needsAdminPick && !editingUser && (
+        <ModalPortal>
+          <div className={styles.modalOverlay} onClick={closeUserModal}>
+            <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+              <h2 className={styles.modalTitle}>{editingUser ? 'Edit employee' : 'Add employee'}</h2>
+              <form onSubmit={saveUser} className={styles.form} noValidate>
+                {modalError && <p className={styles.error}>{modalError}</p>}
+                {needsAdminPick && !editingUser && (
+                  <div className={styles.field}>
+                    <span>Admin</span>
+                    <BottomSheetSelect
+                      ariaLabel="Admin"
+                      placeholder="Select admin"
+                      value={userForm.ownerAdmin}
+                      onChange={(event) => {
+                        setUserForm((prev) => ({ ...prev, ownerAdmin: event.target.value }));
+                        if (userFormErrors.ownerAdmin) setUserFormErrors((prev) => ({ ...prev, ownerAdmin: null }));
+                      }}
+                      options={admins.map((admin) => ({ value: admin.id, label: admin.username }))}
+                    />
+                    {userFormErrors.ownerAdmin && <span className={styles.fieldError}>{userFormErrors.ownerAdmin}</span>}
+                  </div>
+                )}
                 <label className={styles.field}>
-                  <span>Admin</span>
-                  <select
-                    value={userForm.ownerAdmin}
+                  <span>Employee ID</span>
+                  <input
+                    value={userForm.empid}
                     onChange={(event) => {
-                      setUserForm((prev) => ({ ...prev, ownerAdmin: event.target.value }));
-                      if (userFormErrors.ownerAdmin) setUserFormErrors((prev) => ({ ...prev, ownerAdmin: null }));
+                      setUserForm((prev) => ({ ...prev, empid: sanitizeUsernameInput(event.target.value) }));
+                      if (userFormErrors.empid) setUserFormErrors((prev) => ({ ...prev, empid: null }));
                     }}
-                  >
-                    <option value="">Select admin</option>
-                    {admins.map((admin) => (
-                      <option key={admin.id} value={admin.id}>
-                        {admin.username}
-                      </option>
-                    ))}
-                  </select>
-                  {userFormErrors.ownerAdmin && <span className={styles.fieldError}>{userFormErrors.ownerAdmin}</span>}
+                  />
+                  {userFormErrors.empid && <span className={styles.fieldError}>{userFormErrors.empid}</span>}
                 </label>
-              )}
-              <label className={styles.field}>
-                <span>Employee ID</span>
-                <input
-                  value={userForm.empid}
-                  onChange={(event) => {
-                    setUserForm((prev) => ({ ...prev, empid: sanitizeUsernameInput(event.target.value) }));
-                    if (userFormErrors.empid) setUserFormErrors((prev) => ({ ...prev, empid: null }));
-                  }}
-                />
-                {userFormErrors.empid && <span className={styles.fieldError}>{userFormErrors.empid}</span>}
-              </label>
-              <label className={styles.field}>
-                <span>{editingUser ? 'Password (leave blank to keep)' : 'Password'}</span>
-                <input
-                  type="password"
-                  value={userForm.password}
-                  onChange={(event) => {
-                    setUserForm((prev) => ({ ...prev, password: sanitizePasswordInput(event.target.value) }));
-                    if (userFormErrors.password) setUserFormErrors((prev) => ({ ...prev, password: null }));
-                  }}
-                  autoComplete="new-password"
-                />
-                {userFormErrors.password && <span className={styles.fieldError}>{userFormErrors.password}</span>}
-              </label>
-              <div className={styles.modalActions}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeUserModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+                <label className={styles.field}>
+                  <span>{editingUser ? 'Password (leave blank to keep)' : 'Password'}</span>
+                  <input
+                    type="password"
+                    value={userForm.password}
+                    onChange={(event) => {
+                      setUserForm((prev) => ({ ...prev, password: sanitizePasswordInput(event.target.value) }));
+                      if (userFormErrors.password) setUserFormErrors((prev) => ({ ...prev, password: null }));
+                    }}
+                    autoComplete="new-password"
+                  />
+                  {userFormErrors.password && <span className={styles.fieldError}>{userFormErrors.password}</span>}
+                </label>
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeUserModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
 
       {showPosters && selectedDoctor && (
-        <div className={styles.posterOverlay} role="dialog" aria-modal="true" aria-label="Doctor posters">
-          <div className={styles.posterOverlayHeader}>
-            <div>
-              <p className={styles.previewEyebrow}>Posters</p>
-              <h2>{selectedDoctor.name}</h2>
-              <p className={styles.previewMeta}>
-                {doctorPosters.length} {doctorPosters.length === 1 ? 'poster' : 'posters'}
-              </p>
-            </div>
-            <button type="button" className={styles.secondaryBtn} onClick={() => setShowPosters(false)}>
-              Close
-            </button>
-          </div>
-          <div className={styles.posterOverlayBody}>
-            {doctorPosters.length === 0 ? (
-              <p className={styles.posterEmpty}>
-                {(filterFrom || filterTo) ? 'No posters in the selected date range.' : 'No posters yet.'}
-              </p>
-            ) : (
-              <div className={styles.posterGallery} style={posterGalleryStyle(doctorPosters.length)}>
-                {doctorPosters.map((poster, index) => {
-                  const kind = inferPosterKind(poster);
-                  return (
-                    <div key={poster.id || index} className={styles.posterOverlayItem}>
-                      {kind === 'video' ? (
-                        <video src={poster.image} controls playsInline preload="metadata" />
-                      ) : (
-                        <img src={poster.image} alt={poster.label || `Poster ${index + 1}`} />
-                      )}
-                      <em>{poster.label || `Poster ${index + 1}`}</em>
-                      <small>{kind}</small>
-                      <span className={styles.posterSendDate}>{formatPosterSendDate(poster.createdAt)}</span>
-                    </div>
-                  );
-                })}
+        <ModalPortal>
+          <div className={styles.posterOverlay} role="dialog" aria-modal="true" aria-label="Doctor posters">
+            <div className={styles.posterOverlayHeader}>
+              <div>
+                <p className={styles.previewEyebrow}>Posters</p>
+                <h2>{selectedDoctor.name}</h2>
+                <p className={styles.previewMeta}>
+                  {doctorPosters.length} {doctorPosters.length === 1 ? 'poster' : 'posters'}
+                </p>
               </div>
-            )}
+              <button type="button" className={styles.secondaryBtn} onClick={() => setShowPosters(false)}>
+                Close
+              </button>
+            </div>
+            <div className={styles.posterOverlayBody}>
+              {doctorPosters.length === 0 ? (
+                <p className={styles.posterEmpty}>
+                  {(filterFrom || filterTo) ? 'No posters in the selected date range.' : 'No posters yet.'}
+                </p>
+              ) : (
+                <div className={styles.posterGallery} style={posterGalleryStyle(doctorPosters.length)}>
+                  {doctorPosters.map((poster, index) => {
+                    const kind = inferPosterKind(poster);
+                    return (
+                      <div key={poster.id || index} className={styles.posterOverlayItem}>
+                        {kind === 'video' ? (
+                          <video src={poster.image} controls playsInline preload="metadata" />
+                        ) : (
+                          <img src={poster.image} alt={poster.label || `Poster ${index + 1}`} />
+                        )}
+                        <em>{poster.label || `Poster ${index + 1}`}</em>
+                        <small>{kind}</small>
+                        <span className={styles.posterSendDate}>{formatPosterSendDate(poster.createdAt)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import LoginForm from '../features/auth/LoginForm';
 import styles from './LoginPage.module.css';
+import BrandIcon from '../components/BrandIcon';
 
 export default function LoginPage({ onLoginSuccess }) {
   const [success, setSuccess] = useState(false);
@@ -10,16 +11,9 @@ export default function LoginPage({ onLoginSuccess }) {
       <main className={styles.centerStage}>
         <div className={styles.brandMark}>
           <span className={styles.logoIcon} aria-hidden="true">
-            <svg viewBox="0 0 24 24" className={styles.logoMark} fill="none">
-              <path
-                d="M12 4.5v15M4.5 12h15"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-            </svg>
+            <BrandIcon className={styles.logoMark} />
           </span>
-          <span className={styles.wordmark}>MedPortal</span>
+          <span className={styles.wordmark}>MediFeed</span>
         </div>
 
         <p className={styles.tagline}>Clinical poster studio for modern practices</p>

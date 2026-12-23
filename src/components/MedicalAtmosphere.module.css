@@ -15,8 +15,8 @@
   transform: translateX(-50%);
   background: radial-gradient(
     circle,
-    rgba(126, 192, 232, 0.35) 0%,
-    rgba(74, 159, 212, 0.08) 42%,
+    rgba(167, 139, 250, 0.16) 0%,
+    rgba(96, 165, 250, 0.06) 42%,
     transparent 70%
   );
   animation: glowBreatheCenter 10s ease-in-out infinite;
@@ -30,22 +30,21 @@
   bottom: -12%;
   background: radial-gradient(
     circle,
-    rgba(74, 159, 212, 0.2) 0%,
+    rgba(129, 140, 248, 0.14) 0%,
     transparent 68%
   );
   animation: glowBreatheCorner 12s ease-in-out infinite;
 }
 
 .vignette {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 90% 70% at 50% 40%, transparent 48%, rgba(185, 214, 232, 0.35) 100%);
+  display: none;
 }
 
+/* Line-art motifs are hidden in the modern look; the soft glows stay. */
 .motif {
   position: absolute;
-  color: rgba(31, 111, 159, 0.55);
+  display: none;
+  color: rgba(29, 78, 216, 0.55);
 }
 
 .stethoscope {

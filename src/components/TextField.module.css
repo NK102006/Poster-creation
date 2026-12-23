@@ -5,8 +5,9 @@
 }
 
 .label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--color-text);
 }
 
 .inputWrapper {
@@ -17,25 +18,32 @@
 
 .input {
   width: 100%;
-  min-height: 48px;
-  padding: 12px 14px;
+  min-height: 52px;
+  padding: 12px 16px;
+  font-family: inherit;
   font-size: 16px;
   color: var(--color-text);
-  background: var(--color-surface);
-  border: 1.5px solid var(--color-border);
+  background: var(--color-surface-soft);
+  border: 0;
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
   border-radius: var(--radius-sm);
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.input:hover {
+  box-shadow: inset 0 0 0 1.5px #c9d6ee;
 }
 
 .input:focus-visible {
   outline: none;
-  border-color: var(--color-primary);
-  box-shadow: var(--focus-ring);
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--color-accent), var(--focus-ring);
 }
 
-.inputError {
-  border-color: var(--color-error);
+.inputError,
+.inputError:hover {
+  box-shadow: inset 0 0 0 1.5px var(--color-error);
 }
 
 .errorText {

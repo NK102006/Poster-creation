@@ -4,7 +4,9 @@ import 'datatables.net-dt/css/dataTables.dataTables.css';
 import { apiRequest } from '../lib/apiClient';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import ModalPortal from '../components/ModalPortal';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 const columns = [
   {
     title: 'Category Name',
@@ -116,7 +118,7 @@ export default function PosterCategoriesBoard({ onContextChange, onNavigateToPos
     },
     remove: async (cat) => {
       const confirmMsg = cat.posterCount > 0
-        ? `Category "${cat.name}" is used by ${cat.posterCount} poster(s). Are you sure you want to delete this category?`
+        ? `Category "${cat.name}" is used by ${cat.posterCount} poster(s). They will stay, without a category, until you choose a new one. Delete this category?`
         : `Delete category "${cat.name}"?`;
       if (!(await confirmDialog({ title: 'Delete category?', text: confirmMsg, confirmText: 'Delete', danger: true }))) return;
 
@@ -155,6 +157,7 @@ export default function PosterCategoriesBoard({ onContextChange, onNavigateToPos
         bottomEnd: 'paging',
       },
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const actionEl = event.target.closest('[data-action]');
@@ -267,76 +270,78 @@ export default function PosterCategoriesBoard({ onContextChange, onNavigateToPos
       </div>
 
       {showModal && (
-        <div
-          className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`}
-          onClick={closeModal}
-        >
+        <ModalPortal>
           <div
-            className={styles.modal}
-            style={{ maxWidth: '460px' }}
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
+            className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`}
+            onClick={closeModal}
           >
-            <h2 className={styles.modalTitle}>
-              {editingCategory ? 'Edit Category' : 'Add New Category'}
-            </h2>
+            <div
+              className={styles.modal}
+              style={{ maxWidth: '460px' }}
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className={styles.modalTitle}>
+                {editingCategory ? 'Edit Category' : 'Add New Category'}
+              </h2>
 
-            {modalError && (
-              <p className={styles.error} style={{ marginBottom: '16px' }}>
-                {modalError}
-              </p>
-            )}
-
-            <form onSubmit={handleSave} className={styles.form} noValidate>
-              <label className={styles.field}>
-                <span>Category Name *</span>
-                <input
-                  type="text"
-                  placeholder="e.g. Festival, Education, Video, Cardiology..."
-                  value={form.name}
-                  autoFocus
-                  onChange={(e) => {
-                    setForm({ name: e.target.value });
-                    if (formErrors.name) setFormErrors((p) => ({ ...p, name: null }));
-                  }}
-                />
-                {formErrors.name && (
-                  <span className={styles.fieldError}>{formErrors.name}</span>
-                )}
-              </label>
-
-              {editingCategory && editingCategory.posterCount > 0 && (
-                <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', margin: '4px 0 12px' }}>
-                  Note: Renaming this category will automatically update all {editingCategory.posterCount} poster(s) associated with it.
+              {modalError && (
+                <p className={styles.error} style={{ marginBottom: '16px' }}>
+                  {modalError}
                 </p>
               )}
 
-              {editingCategory && (
-                <label className={styles.field} style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '8px' }}>
-                  <label className={styles.switch}>
-                    <input 
-                      type="checkbox" 
-                      checked={form.enabled} 
-                      onChange={e => setForm(p => ({ ...p, enabled: e.target.checked }))}
-                    />
-                    <span className={styles.slider}></span>
-                  </label>
-                  <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
+              <form onSubmit={handleSave} className={styles.form} noValidate>
+                <label className={styles.field}>
+                  <span>Category Name *</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Festival, Education, Video, Cardiology..."
+                    value={form.name}
+                    autoFocus
+                    onChange={(e) => {
+                      setForm({ name: e.target.value });
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: null }));
+                    }}
+                  />
+                  {formErrors.name && (
+                    <span className={styles.fieldError}>{formErrors.name}</span>
+                  )}
                 </label>
-              )}
 
-              <div className={styles.modalActions}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+                {editingCategory && editingCategory.posterCount > 0 && (
+                  <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', margin: '4px 0 12px' }}>
+                    Note: Renaming this category will automatically update all {editingCategory.posterCount} poster(s) associated with it.
+                  </p>
+                )}
+
+                {editingCategory && (
+                  <label className={styles.field} style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '8px' }}>
+                    <label className={styles.switch}>
+                      <input 
+                        type="checkbox" 
+                        checked={form.enabled} 
+                        onChange={e => setForm(p => ({ ...p, enabled: e.target.checked }))}
+                      />
+                      <span className={styles.slider}></span>
+                    </label>
+                    <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
+                  </label>
+                )}
+
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );

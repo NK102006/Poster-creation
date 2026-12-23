@@ -13,7 +13,7 @@
   flex-direction: column;
   background:
     radial-gradient(ellipse 70% 50% at 50% -10%, rgba(126, 192, 232, 0.4), transparent 60%),
-    linear-gradient(168deg, var(--color-bg-deep) 0%, var(--color-bg) 50%, #f5fafd 100%);
+    linear-gradient(168deg, var(--color-bg-deep) 0%, var(--color-bg) 50%, #faf9ff 100%);
   font-family: var(--font-body);
   color: var(--color-text);
   animation: designerIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);

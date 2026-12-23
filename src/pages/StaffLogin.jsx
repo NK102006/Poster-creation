@@ -1,7 +1,7 @@
 import styles from './AdminPortal.module.css';
+import BrandIcon from '../components/BrandIcon';
 
 export default function StaffLogin({
-  mark = 'M',
   subtitle,
   error,
   username,
@@ -17,9 +17,9 @@ export default function StaffLogin({
     <div className={styles.loginPage}>
       <form onSubmit={onSubmit} className={styles.loginCard} noValidate autoComplete={disableAutofill ? 'off' : undefined}>
         <div className={styles.loginBrand}>
-          <div className={styles.brandMark}>{mark}</div>
+          <div className={styles.brandMark}><BrandIcon size={30} /></div>
           <div>
-            <div className={styles.brandName}>MedPortal</div>
+            <div className={styles.brandName}>MediFeed</div>
             <div className={styles.brandSub}>{subtitle}</div>
           </div>
         </div>

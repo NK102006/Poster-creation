@@ -532,6 +532,38 @@ export const Doctors = {
     const where = doctorWhere(filter);
     return db.prepare(`SELECT COUNT(*) AS n FROM doctors d WHERE ${where.sql}`).get(...where.params).n;
   },
+  /** Stored file paths (photo, latest poster, saved posters) of the doctors matched by `where`. */
+  filesWhere(where, ...params) {
+    return db.prepare(`
+      SELECT d.logo AS f FROM doctors d WHERE ${where}
+      UNION SELECT d.poster FROM doctors d WHERE ${where}
+      UNION SELECT p.image FROM doctor_posters p JOIN doctors d ON d.id = p.doctor_id WHERE ${where}
+    `).all(...params, ...params, ...params).map((r) => r.f).filter(Boolean);
+  },
+  /** Files of one doctor (deleted with the doctor). */
+  filesOfDoctor(doctorId) {
+    return this.filesWhere('d.id = ?', String(doctorId));
+  },
+  /** Files of the doctors a rep owns (deleted with the rep by the foreign-key cascade). */
+  filesOwnedByUser(userId) {
+    return this.filesWhere('d.owner_user_id = ?', String(userId));
+  },
+  /** Files of every doctor under an admin's reps (deleted with the admin by the cascade). */
+  filesOwnedByAdmin(adminId) {
+    return this.filesWhere('d.owner_user_id IN (SELECT id FROM users WHERE owner_admin_id = ?)', String(adminId));
+  },
+  /** Saved poster images of one doctor (replaced by a CSV import). */
+  posterImagesOf(doctorId) {
+    return db.prepare('SELECT image FROM doctor_posters WHERE doctor_id = ?').all(String(doctorId)).map((r) => r.image);
+  },
+  /** Removes a deleted doctor field's stored values from every doctor. */
+  removeDynamicField(key) {
+    const k = String(key);
+    if (!/^[\w-]+$/.test(k)) return 0;
+    return db.prepare(`UPDATE doctors SET dynamic_fields = json_remove(dynamic_fields, ?), updated_at = ?
+      WHERE json_valid(dynamic_fields) AND json_type(dynamic_fields, ?) IS NOT NULL`)
+      .run(`$."${k}"`, nowIso(), `$."${k}"`).changes;
+  },
   list(filter = {}, { sortField = 'createdAt', sortDir = 'DESC', offset = 0, limit = -1 } = {}) {
     const where = doctorWhere(filter);
     const order = `${DOCTOR_SORT_COLUMNS[sortField] || 'd.created_at'} ${sortDir === 'ASC' ? 'ASC' : 'DESC'}`;
@@ -643,6 +675,22 @@ function replaceTemplateFields(posterId, fields = []) {
 
 const TEMPLATE_ORDER = { uploaddate: 'uploaddate DESC', updatedAt: 'updated_at DESC' };
 
+/**
+ * How many records still point at an uploaded file, matched by its file name whatever the
+ * stored path form: doctor photos and posters, saved posters, master poster images.
+ */
+export function countFileReferences(filename) {
+  const name = String(filename);
+  // File names are unique (timestamp + random), so "path ends with this name" is a safe match.
+  const args = [name, `%/${escapeLike(name)}`, `%\\\\${escapeLike(name)}`];
+  const match = (col) => `(${col} = ? OR ${col} LIKE ? ESCAPE '\\' OR ${col} LIKE ? ESCAPE '\\')`;
+  return db.prepare(`
+    SELECT (SELECT COUNT(*) FROM doctors WHERE ${match('logo')} OR ${match('poster')})
+         + (SELECT COUNT(*) FROM doctor_posters WHERE ${match('image')})
+         + (SELECT COUNT(*) FROM poster_templates WHERE ${match('posterlink')}) AS n
+  `).get(...args, ...args, ...args, ...args).n;
+}
+
 export const PosterTemplates = {
   findById(id) {
     const template = templateTable.byId(id);
@@ -701,6 +749,40 @@ export const PosterTemplates = {
   renameColor(oldName, newName) {
     return db.prepare('UPDATE poster_templates SET color = ?, updated_at = ? WHERE color = ? COLLATE NOCASE')
       .run(newName, nowIso(), oldName).changes;
+  },
+  /** A deleted category's posters become uncategorised. */
+  clearCategory(name) {
+    return db.prepare("UPDATE poster_templates SET category = '', updated_at = ? WHERE category = ? COLLATE NOCASE")
+      .run(nowIso(), String(name)).changes;
+  },
+  /** Removes a deleted doctor field from every template's layout and hidden-field list. */
+  removeFieldKey(key) {
+    const k = String(key);
+    let changed = 0;
+    transaction(() => {
+      const ids = new Set(db.prepare('SELECT poster_id FROM poster_template_fields WHERE key = ?').all(k).map((r) => r.poster_id));
+      db.prepare('DELETE FROM poster_template_fields WHERE key = ?').run(k);
+      db.prepare("SELECT id, disabled_fields FROM poster_templates WHERE disabled_fields LIKE ? ESCAPE '\\'").all(`%${escapeLike(k)}%`)
+        .forEach((row) => {
+          let list;
+          try { list = JSON.parse(row.disabled_fields); } catch { return; }
+          if (!Array.isArray(list) || !list.includes(k)) return;
+          db.prepare('UPDATE poster_templates SET disabled_fields = ? WHERE id = ?')
+            .run(JSON.stringify(list.filter((x) => x !== k)), row.id);
+          ids.add(row.id);
+        });
+      const touch = db.prepare('UPDATE poster_templates SET updated_at = ? WHERE id = ?');
+      ids.forEach((id) => touch.run(nowIso(), id));
+      changed = ids.size;
+    });
+    return changed;
+  },
+  /** Image paths of the templates removeByColors would delete. */
+  filesByColors(names) {
+    const values = names.map((n) => String(n).trim().toLowerCase()).filter(Boolean);
+    if (!values.length) return [];
+    return db.prepare(`SELECT posterlink FROM poster_templates WHERE LOWER(TRIM(color)) IN (${values.map(() => '?').join(', ')})`)
+      .all(...values).map((r) => r.posterlink);
   },
   /** Deletes templates whose theme (trimmed, case-insensitive) is one of `names`. */
   removeByColors(names) {

@@ -4,7 +4,10 @@ import 'datatables.net-dt/css/dataTables.dataTables.css';
 import { apiRequest } from '../lib/apiClient';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import ModalPortal from '../components/ModalPortal';
+import BottomSheetSelect from '../components/BottomSheetSelect';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 const columns = [
   { title: 'Field Key', data: 'key' },
   { title: 'Label', data: 'label' },
@@ -120,7 +123,7 @@ export default function DoctorFieldsBoard({ onContextChange }) {
     delete: async (field) => {
       if (!(await confirmDialog({
         title: 'Delete field?',
-        text: `Are you sure you want to delete the field "${field.label}"?`,
+        text: `Delete the field "${field.label}"? Its saved values are erased from every doctor and it is removed from every poster layout.`,
         confirmText: 'Delete',
         danger: true,
       }))) return;
@@ -154,6 +157,7 @@ export default function DoctorFieldsBoard({ onContextChange }) {
       autoWidth: false,
 
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const actionEl = event.target.closest('[data-action]');
@@ -255,99 +259,102 @@ export default function DoctorFieldsBoard({ onContextChange }) {
       </div>
 
       {showModal && (
-        <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
-          <div
-            className={styles.modal}
-            style={{ maxWidth: '500px' }}
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2 className={styles.modalTitle}>{editingField ? 'Edit Field' : 'Add Field'}</h2>
+        <ModalPortal>
+          <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
+            <div
+              className={styles.modal}
+              style={{ maxWidth: '500px' }}
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className={styles.modalTitle}>{editingField ? 'Edit Field' : 'Add Field'}</h2>
 
-            {formErrors.root && (
-              <p className={styles.error} style={{ marginBottom: '16px' }}>
-                {formErrors.root}
-              </p>
-            )}
+              {formErrors.root && (
+                <p className={styles.error} style={{ marginBottom: '16px' }}>
+                  {formErrors.root}
+                </p>
+              )}
 
-            <form onSubmit={handleSave} className={styles.form} noValidate>
-              <label className={styles.field}>
-                <span>Display Label * (e.g. Years of Experience)</span>
-                <input
-                  className={styles.inputField}
-                  value={form.label}
-                  onChange={(e) => {
-                    setForm((p) => ({ ...p, label: e.target.value }));
-                    if (formErrors.label) setFormErrors((p) => ({ ...p, label: null }));
-                  }}
-                />
-                {formErrors.label && <span className={styles.fieldError}>{formErrors.label}</span>}
-              </label>
+              <form onSubmit={handleSave} className={styles.form} noValidate>
+                <label className={styles.field}>
+                  <span>Display Label * (e.g. Years of Experience)</span>
+                  <input
+                    className={styles.inputField}
+                    value={form.label}
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, label: e.target.value }));
+                      if (formErrors.label) setFormErrors((p) => ({ ...p, label: null }));
+                    }}
+                  />
+                  {formErrors.label && <span className={styles.fieldError}>{formErrors.label}</span>}
+                </label>
 
-              <label className={styles.field}>
-                <span>Input Type *</span>
-                <select
-                  className={styles.inputField}
-                  value={form.type}
-                  onChange={(e) => {
-                    setForm((p) => ({ ...p, type: e.target.value }));
-                    if (formErrors.type) setFormErrors((p) => ({ ...p, type: null }));
-                  }}
+                <div className={styles.field}>
+                  <span>Input Type *</span>
+                  <BottomSheetSelect
+                    ariaLabel="Input type"
+                    value={form.type}
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, type: e.target.value }));
+                      if (formErrors.type) setFormErrors((p) => ({ ...p, type: null }));
+                    }}
+                    options={[
+                      { value: 'text', label: 'Text' },
+                      { value: 'number', label: 'Number' },
+                      { value: 'tel', label: 'Telephone / Mobile' },
+                      { value: 'email', label: 'Email' },
+                      { value: 'date', label: 'Date' },
+                    ]}
+                  />
+                  {formErrors.type && <span className={styles.fieldError}>{formErrors.type}</span>}
+                </div>
+
+                <label
+                  className={styles.field}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
                 >
-                  <option value="text">Text</option>
-                  <option value="number">Number</option>
-                  <option value="tel">Telephone / Mobile</option>
-                  <option value="email">Email</option>
-                  <option value="date">Date</option>
-                </select>
-                {formErrors.type && <span className={styles.fieldError}>{formErrors.type}</span>}
-              </label>
-
-              <label
-                className={styles.field}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.required}
-                  onChange={(e) => setForm((p) => ({ ...p, required: e.target.checked }))}
-                />
-                <span style={{ marginBottom: 0 }}>Compulsory Field?</span>
-              </label>
-
-              <label
-                className={styles.field}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: '8px',
-                  cursor: 'pointer',
-                  marginTop: '8px',
-                }}
-              >
-                <label className={styles.switch}>
                   <input
                     type="checkbox"
-                    checked={form.enabled}
-                    onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))}
+                    checked={form.required}
+                    onChange={(e) => setForm((p) => ({ ...p, required: e.target.checked }))}
                   />
-                  <span className={styles.slider}></span>
+                  <span style={{ marginBottom: 0 }}>Compulsory Field?</span>
                 </label>
-                <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
-              </label>
 
-              <div className={styles.modalActions}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+                <label
+                  className={styles.field}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: '8px',
+                    cursor: 'pointer',
+                    marginTop: '8px',
+                  }}
+                >
+                  <label className={styles.switch}>
+                    <input
+                      type="checkbox"
+                      checked={form.enabled}
+                      onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))}
+                    />
+                    <span className={styles.slider}></span>
+                  </label>
+                  <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
+                </label>
+
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );

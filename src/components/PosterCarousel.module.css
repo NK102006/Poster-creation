@@ -1,158 +1,90 @@
 .carousel {
   width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
   position: relative;
 }
 
-.dropdowns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  max-width: 560px;
-  margin: 0 auto;
-  width: 100%;
-}
-
-.dropdownField {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-}
-
-.dropdownLabel {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-accent-soft);
-  font-weight: 700;
-}
-
-.dropdown {
-  width: 100%;
-  appearance: none;
-  border-radius: 12px;
-  border: 1px solid rgba(31, 111, 159, 0.14);
-  background: linear-gradient(180deg, #f4f9fc 0%, var(--color-surface) 100%);
-  color: var(--color-text);
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 550;
-  padding: 11px 36px 11px 14px;
-  outline: none;
-  box-shadow: 0 10px 24px rgba(31, 111, 159, 0.12);
-  background-image:
-    linear-gradient(45deg, transparent 50%, #5f6e68 50%),
-    linear-gradient(135deg, #5f6e68 50%, transparent 50%),
-    linear-gradient(180deg, #f4f9fc 0%, var(--color-surface) 100%);
-  background-position:
-    calc(100% - 16px) calc(50% - 3px),
-    calc(100% - 11px) calc(50% - 3px),
-    0 0;
-  background-size:
-    5px 5px,
-    5px 5px,
-    100% 100%;
-  background-repeat: no-repeat;
-  cursor: pointer;
-}
-
-.dropdown:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* —— Grid (design live preview) —— */
+/* —— Grid (design live preview) — bento: the first poster is featured —— */
 .posterGridBox {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-  padding: 22px 18px 18px;
-  border-radius: 20px;
-  border: 1px solid rgba(31, 111, 159, 0.12);
-  background: linear-gradient(180deg, #f4f9fc 0%, var(--color-surface) 100%);
-  box-shadow: 0 16px 36px rgba(31, 111, 159, 0.16);
-  max-height: 500px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .gridCard {
-  border: none;
-  background: transparent;
-  padding: 8px 4px 0;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 20px;
+  background: var(--color-card);
+  box-shadow: var(--shadow-card), var(--shadow-glow);
+  text-align: left;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .gridCardHit {
-  border: none;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
   font: inherit;
   color: inherit;
 }
 
 .selectCheck {
   position: absolute;
-  top: 12px;
-  left: 8px;
+  top: 14px;
+  right: 14px;
   z-index: 10;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 4px 10px rgba(31, 111, 159, 0.2);
-}
-
-.selectCheck input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: #1f6f9f;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 12px -2px rgba(11, 27, 58, 0.35);
   cursor: pointer;
 }
 
-.gridCardSelected .blankPage {
-  box-shadow:
-    0 14px 28px rgba(31, 111, 159, 0.22),
-    0 0 0 2px rgba(31, 111, 159, 0.7);
+.selectCheck input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--color-accent-deep);
+  cursor: pointer;
+}
+
+.gridCardSelected {
+  box-shadow: 0 0 0 2.5px var(--color-accent-deep), 0 16px 32px -16px rgba(37, 99, 235, 0.7);
 }
 
 .gridCard:hover {
   z-index: 8;
+  transform: translateY(-2px);
 }
 
 .gridCardActive .blankPage {
-  box-shadow:
-    0 14px 28px rgba(31, 111, 159, 0.22),
-    0 0 0 2px rgba(74, 159, 212, 0.55);
+  box-shadow: none;
 }
 
 .blankPage {
   position: relative;
   width: 100%;
   aspect-ratio: 1080 / 1350;
-  border-radius: 12px;
+  border-radius: 15px;
   background: linear-gradient(180deg, #ffffff 0%, var(--color-surface) 100%);
-  border: 1px solid rgba(31, 111, 159, 0.1);
-  box-shadow: 0 10px 22px rgba(31, 111, 159, 0.14);
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(11, 27, 58, 0.06);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -187,12 +119,7 @@
 }
 
 .gridCard:hover .blankPage {
-  transform: scale(1.05);
   filter: brightness(1.02);
-  border-color: rgba(74, 159, 212, 0.4);
-  box-shadow:
-    0 16px 32px rgba(31, 111, 159, 0.22),
-    0 0 0 1px rgba(74, 159, 212, 0.25);
 }
 
 .gridCard:hover .blankLabel {
@@ -223,20 +150,16 @@
 
 .sendDate {
   margin: 0;
-  font-size: 11px;
+  padding: 2px 6px 4px;
+  font-size: 12px;
   color: var(--color-text-muted);
-  font-weight: 600;
+  font-weight: 500;
   position: relative;
   z-index: 0;
-  transition: opacity 0.2s ease;
-}
-
-.gridCard:hover .sendDate {
-  opacity: 0;
 }
 
 .sendDate strong {
-  color: var(--color-accent);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
@@ -420,16 +343,6 @@
   box-shadow: 0 0 0 3px rgba(74, 159, 212, 0.22);
 }
 
-@media (max-width: 900px) {
-  .posterGridBox {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .gridCard:hover .blankPage {
-    transform: scale(1.35);
-  }
-}
-
 @media (max-width: 720px) {
   .scrollStage {
     grid-template-columns: 1fr;
@@ -453,30 +366,39 @@
 
 .categoryRow {
   display: flex;
-  justify-content: flex-end;
-  margin-bottom: 12px;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
-  flex-wrap: wrap;
+  margin: 0 0 10px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .categoryBtn {
-  padding: 6px 14px;
-  border-radius: 20px;
-  border: 1px solid rgba(31, 111, 159, 0.2);
-  background: #f4f9fc;
-  color: var(--color-text);
+  flex: none;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text-muted);
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  font-weight: 500;
-  transition: all 0.2s ease;
+  transition: background 0.15s ease, color 0.15s ease;
   outline: none;
   font-family: var(--font-body);
   white-space: nowrap;
 }
 
-.categoryBtnActive {
-  border-color: #1f6f9f;
-  background: #1f6f9f;
+.categoryBtn:hover {
+  color: var(--color-text);
+}
+
+.categoryBtnActive,
+.categoryBtnActive:hover {
+  background: var(--color-navy);
+  box-shadow: none;
   color: #fff;
 }
 
@@ -495,42 +417,37 @@
   background-repeat: no-repeat;
 }
 
-@media (max-width: 640px) {
-  .dropdowns {
-    grid-template-columns: 1fr;
-  }
-
+@media (min-width: 768px) {
   .posterGridBox {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 12px;
-    gap: 10px;
+    gap: 14px;
   }
 
-  .gridCard:hover .blankPage {
-    transform: scale(1.25);
+  .gridCard {
+    padding: 8px;
+    border-radius: 24px;
   }
+}
 
-  .categoryRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    max-width: 340px;
-    margin-left: auto;
-    margin-right: auto;
-    justify-content: stretch;
+/* Beside the side panel: 2 → 3 → 4 columns as the screen widens. */
+@media (min-width: 960px) {
+  .posterGridBox {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
-  .categoryBtn {
-    width: 100%;
-    text-align: center;
+@media (min-width: 1180px) {
+  .posterGridBox {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .compactDropdown > div:first-child {
-  padding: 6px 14px !important;
-  border-radius: 20px !important;
-  border: 1px solid rgba(31, 111, 159, 0.2) !important;
-  background: #f4f9fc !important;
+  padding: 8px 14px !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--color-line) !important;
+  background: var(--color-card) !important;
   font-size: 13px !important;
+  font-weight: 600 !important;
   color: var(--color-text) !important;
 }

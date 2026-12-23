@@ -4,7 +4,9 @@ import 'datatables.net-dt/css/dataTables.dataTables.css';
 import { apiRequest } from '../lib/apiClient';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import ModalPortal from '../components/ModalPortal';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 const THEME_PRESETS = [
   { name: 'Ocean Teal', headerBg: '#0f766e', footerBg: '#134e4a', accentColor: '#14b8a6' },
   { name: 'Amber Gold', headerBg: '#b45309', footerBg: '#78350f', accentColor: '#f59e0b' },
@@ -208,6 +210,7 @@ export default function PosterThemesBoard({ onContextChange, onNavigateToPosters
         bottomEnd: 'paging',
       },
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const actionEl = event.target.closest('[data-action]');
@@ -337,196 +340,198 @@ export default function PosterThemesBoard({ onContextChange, onNavigateToPosters
       </div>
 
       {showModal && (
-        <div
-          className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`}
-          onClick={closeModal}
-        >
+        <ModalPortal>
           <div
-            className={styles.modal}
-            style={{ maxWidth: '520px' }}
-            role="dialog"
-            aria-modal="true"
-            onClick={(e) => e.stopPropagation()}
+            className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`}
+            onClick={closeModal}
           >
-            <h2 className={styles.modalTitle}>
-              {editingTheme ? 'Edit Theme' : 'Add New Theme'}
-            </h2>
+            <div
+              className={styles.modal}
+              style={{ maxWidth: '520px' }}
+              role="dialog"
+              aria-modal="true"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 className={styles.modalTitle}>
+                {editingTheme ? 'Edit Theme' : 'Add New Theme'}
+              </h2>
 
-            {modalError && (
-              <p className={styles.error} style={{ marginBottom: '16px' }}>
-                {modalError}
-              </p>
-            )}
-
-            {/* Live Theme Preview Jewel */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '14px',
-              padding: '14px',
-              background: '#f8fafc',
-              borderRadius: '12px',
-              marginBottom: '16px',
-              border: '1px solid rgba(0,0,0,0.06)',
-            }}>
-              <div style={{
-                width: '64px',
-                height: '42px',
-                borderRadius: '8px',
-                background: `linear-gradient(145deg, ${form.headerBg}, ${form.footerBg})`,
-                boxShadow: `0 8px 20px ${form.headerBg}40`,
-                border: '1px solid rgba(255,255,255,0.4)',
-                flexShrink: 0,
-              }} />
-              <div>
-                <strong style={{ fontSize: '15px', color: '#1e293b' }}>
-                  {form.name || 'Theme Preview'}
-                </strong>
-                <div style={{ fontSize: '12px', color: '#64748b' }}>
-                  Header: {form.headerBg} &bull; Footer: {form.footerBg}
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Presets */}
-            {!editingTheme && (
-              <div style={{ marginBottom: '16px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Quick Color Presets:
-                </span>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-                  {THEME_PRESETS.map((p) => (
-                    <button
-                      key={p.name}
-                      type="button"
-                      onClick={() => applyPreset(p)}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '4px 10px',
-                        borderRadius: '16px',
-                        border: '1px solid rgba(0,0,0,0.12)',
-                        background: '#ffffff',
-                        fontSize: '12px',
-                        cursor: 'pointer',
-                        fontWeight: 500,
-                      }}
-                    >
-                      <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: p.headerBg }} />
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={handleSave} className={styles.form} noValidate>
-              <label className={styles.field}>
-                <span>Theme Name *</span>
-                <input
-                  type="text"
-                  placeholder="e.g. Ocean Teal, Amber Gold..."
-                  value={form.name}
-                  autoFocus
-                  onChange={(e) => {
-                    setForm((p) => ({ ...p, name: e.target.value }));
-                    if (formErrors.name) setFormErrors((p) => ({ ...p, name: null }));
-                  }}
-                />
-                {formErrors.name && (
-                  <span className={styles.fieldError}>{formErrors.name}</span>
-                )}
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <label className={styles.field}>
-                  <span>Header / Primary Color</span>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={form.headerBg}
-                      style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
-                      onChange={(e) => setForm((p) => ({ ...p, headerBg: e.target.value }))}
-                    />
-                    <input
-                      type="text"
-                      value={form.headerBg}
-                      onChange={(e) => setForm((p) => ({ ...p, headerBg: e.target.value }))}
-                    />
-                  </div>
-                </label>
-
-                <label className={styles.field}>
-                  <span>Footer / Dark Color</span>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={form.footerBg}
-                      style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
-                      onChange={(e) => setForm((p) => ({ ...p, footerBg: e.target.value }))}
-                    />
-                    <input
-                      type="text"
-                      value={form.footerBg}
-                      onChange={(e) => setForm((p) => ({ ...p, footerBg: e.target.value }))}
-                    />
-                  </div>
-                </label>
-              </div>
-
-              <label className={styles.field}>
-                <span>Accent Color</span>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <input
-                    type="color"
-                    value={form.accentColor}
-                    style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
-                    onChange={(e) => setForm((p) => ({ ...p, accentColor: e.target.value }))}
-                  />
-                  <input
-                    type="text"
-                    value={form.accentColor}
-                    onChange={(e) => setForm((p) => ({ ...p, accentColor: e.target.value }))}
-                  />
-                </div>
-              </label>
-
-              <label className={styles.field}>
-                <span>Description (Optional)</span>
-                <input
-                  type="text"
-                  placeholder="e.g. Modern and calming teal tone"
-                  value={form.description}
-                  onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                />
-              </label>
-
-              {editingTheme && (
-                <label className={styles.field} style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '8px' }}>
-                  <label className={styles.switch}>
-                    <input 
-                      type="checkbox" 
-                      checked={form.enabled} 
-                      onChange={e => setForm(p => ({ ...p, enabled: e.target.checked }))}
-                    />
-                    <span className={styles.slider}></span>
-                  </label>
-                  <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
-                </label>
+              {modalError && (
+                <p className={styles.error} style={{ marginBottom: '16px' }}>
+                  {modalError}
+                </p>
               )}
 
-              <div className={styles.modalActions}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
+              {/* Live Theme Preview Jewel */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '14px',
+                background: '#f8fafc',
+                borderRadius: '12px',
+                marginBottom: '16px',
+                border: '1px solid rgba(0,0,0,0.06)',
+              }}>
+                <div style={{
+                  width: '64px',
+                  height: '42px',
+                  borderRadius: '8px',
+                  background: `linear-gradient(145deg, ${form.headerBg}, ${form.footerBg})`,
+                  boxShadow: `0 8px 20px ${form.headerBg}40`,
+                  border: '1px solid rgba(255,255,255,0.4)',
+                  flexShrink: 0,
+                }} />
+                <div>
+                  <strong style={{ fontSize: '15px', color: '#1e293b' }}>
+                    {form.name || 'Theme Preview'}
+                  </strong>
+                  <div style={{ fontSize: '12px', color: '#64748b' }}>
+                    Header: {form.headerBg} &bull; Footer: {form.footerBg}
+                  </div>
+                </div>
               </div>
-            </form>
+
+              {/* Quick Presets */}
+              {!editingTheme && (
+                <div style={{ marginBottom: '16px' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Quick Color Presets:
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                    {THEME_PRESETS.map((p) => (
+                      <button
+                        key={p.name}
+                        type="button"
+                        onClick={() => applyPreset(p)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '4px 10px',
+                          borderRadius: '16px',
+                          border: '1px solid rgba(0,0,0,0.12)',
+                          background: '#ffffff',
+                          fontSize: '12px',
+                          cursor: 'pointer',
+                          fontWeight: 500,
+                        }}
+                      >
+                        <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: p.headerBg }} />
+                        {p.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleSave} className={styles.form} noValidate>
+                <label className={styles.field}>
+                  <span>Theme Name *</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Ocean Teal, Amber Gold..."
+                    value={form.name}
+                    autoFocus
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, name: e.target.value }));
+                      if (formErrors.name) setFormErrors((p) => ({ ...p, name: null }));
+                    }}
+                  />
+                  {formErrors.name && (
+                    <span className={styles.fieldError}>{formErrors.name}</span>
+                  )}
+                </label>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <label className={styles.field}>
+                    <span>Header / Primary Color</span>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <input
+                        type="color"
+                        value={form.headerBg}
+                        style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
+                        onChange={(e) => setForm((p) => ({ ...p, headerBg: e.target.value }))}
+                      />
+                      <input
+                        type="text"
+                        value={form.headerBg}
+                        onChange={(e) => setForm((p) => ({ ...p, headerBg: e.target.value }))}
+                      />
+                    </div>
+                  </label>
+
+                  <label className={styles.field}>
+                    <span>Footer / Dark Color</span>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                      <input
+                        type="color"
+                        value={form.footerBg}
+                        style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
+                        onChange={(e) => setForm((p) => ({ ...p, footerBg: e.target.value }))}
+                      />
+                      <input
+                        type="text"
+                        value={form.footerBg}
+                        onChange={(e) => setForm((p) => ({ ...p, footerBg: e.target.value }))}
+                      />
+                    </div>
+                  </label>
+                </div>
+
+                <label className={styles.field}>
+                  <span>Accent Color</span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="color"
+                      value={form.accentColor}
+                      style={{ width: '40px', height: '36px', padding: 0, border: 'none', borderRadius: '6px', cursor: 'pointer', background: 'transparent' }}
+                      onChange={(e) => setForm((p) => ({ ...p, accentColor: e.target.value }))}
+                    />
+                    <input
+                      type="text"
+                      value={form.accentColor}
+                      onChange={(e) => setForm((p) => ({ ...p, accentColor: e.target.value }))}
+                    />
+                  </div>
+                </label>
+
+                <label className={styles.field}>
+                  <span>Description (Optional)</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Modern and calming teal tone"
+                    value={form.description}
+                    onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+                  />
+                </label>
+
+                {editingTheme && (
+                  <label className={styles.field} style={{ flexDirection: 'row', alignItems: 'center', gap: '8px', cursor: 'pointer', marginTop: '8px' }}>
+                    <label className={styles.switch}>
+                      <input 
+                        type="checkbox" 
+                        checked={form.enabled} 
+                        onChange={e => setForm(p => ({ ...p, enabled: e.target.checked }))}
+                      />
+                      <span className={styles.slider}></span>
+                    </label>
+                    <span style={{ marginBottom: 0 }}>Active? (Uncheck to remove from form)</span>
+                  </label>
+                )}
+
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );

@@ -13,7 +13,11 @@ import PosterCategoriesBoard from './PosterCategoriesBoard';
 import PosterThemesBoard from './PosterThemesBoard';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import { useScrollToTop } from '../lib/useScrollToTop';
+import ModalPortal from '../components/ModalPortal';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
+import BrandIcon from '../components/BrandIcon';
 function escapeHtml(value) {
   return String(value ?? '')
     .replaceAll('&', '&amp;')
@@ -102,6 +106,8 @@ export default function SuperAdminPortal() {
   const [boardContext, setBoardContext] = useState({ user: null, doctor: null });
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('admins'); // 'admins' or 'posters'
+  // Each tab, and each admin's page, opens at the top.
+  useScrollToTop(activeTab, selectedAdmin?.id ?? selectedAdmin?._id ?? null);
   const hostRef = useRef(null);
   const actionRef = useRef({});
 
@@ -167,6 +173,7 @@ export default function SuperAdminPortal() {
       language: { ...dataTableOptions.language, emptyTable: 'No admins found.' },
       columns: adminColumns,
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const button = event.target.closest('button[data-action]');
@@ -291,7 +298,6 @@ export default function SuperAdminPortal() {
   if (!isLoggedIn) {
     return (
       <StaffLogin
-        mark="S"
         subtitle="Superadmin"
         error={loginError}
         username={username}
@@ -319,9 +325,9 @@ export default function SuperAdminPortal() {
       />
       <aside className={`${styles.sidebar} ${sidebarOpen ? styles.open : ''}`}>
         <div className={styles.sidebarTop} onClick={() => { window.location.href = appPath('/'); }} style={{ cursor: 'pointer' }}>
-          <div className={styles.brandMark}>S</div>
+          <div className={styles.brandMark}><BrandIcon size={30} /></div>
           <div>
-            <div className={styles.brandName}>MedPortal</div>
+            <div className={styles.brandName}>MediFeed</div>
             <div className={styles.brandSub}>Superadmin</div>
           </div>
         </div>
@@ -514,49 +520,51 @@ export default function SuperAdminPortal() {
       </div>
 
       {showModal && (
-        <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
-          <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-            <h2 className={styles.modalTitle}>{editingAdmin ? 'Edit admin' : 'Add admin'}</h2>
-            {formErrors.root && <p className={styles.error} style={{ marginBottom: '16px' }}>{formErrors.root}</p>}
-            <form onSubmit={saveAdmin} className={styles.form} noValidate autoComplete="off">
-              <label className={styles.field}>
-                <span>Username</span>
-                <input
-                  value={form.username}
-                  name="admin-username"
-                  autoComplete="off"
-                  onChange={(event) => {
-                    setForm((prev) => ({ ...prev, username: sanitizeUsernameInput(event.target.value) }));
-                    if (formErrors.username) setFormErrors((prev) => ({ ...prev, username: null }));
-                  }}
-                />
-                {formErrors.username && <span className={styles.fieldError}>{formErrors.username}</span>}
-              </label>
-              <label className={styles.field}>
-                <span>{editingAdmin ? 'Password (leave blank to keep)' : 'Password'}</span>
-                <input
-                  type="password"
-                  value={form.password}
-                  onChange={(event) => {
-                    setForm((prev) => ({ ...prev, password: sanitizePasswordInput(event.target.value) }));
-                    if (formErrors.password) setFormErrors((prev) => ({ ...prev, password: null }));
-                  }}
-                  autoComplete="off"
-                  name="admin-password"
-                />
-                {formErrors.password && <span className={styles.fieldError}>{formErrors.password}</span>}
-              </label>
-              <div className={styles.modalActions}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+        <ModalPortal>
+          <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
+            <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+              <h2 className={styles.modalTitle}>{editingAdmin ? 'Edit admin' : 'Add admin'}</h2>
+              {formErrors.root && <p className={styles.error} style={{ marginBottom: '16px' }}>{formErrors.root}</p>}
+              <form onSubmit={saveAdmin} className={styles.form} noValidate autoComplete="off">
+                <label className={styles.field}>
+                  <span>Username</span>
+                  <input
+                    value={form.username}
+                    name="admin-username"
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, username: sanitizeUsernameInput(event.target.value) }));
+                      if (formErrors.username) setFormErrors((prev) => ({ ...prev, username: null }));
+                    }}
+                  />
+                  {formErrors.username && <span className={styles.fieldError}>{formErrors.username}</span>}
+                </label>
+                <label className={styles.field}>
+                  <span>{editingAdmin ? 'Password (leave blank to keep)' : 'Password'}</span>
+                  <input
+                    type="password"
+                    value={form.password}
+                    onChange={(event) => {
+                      setForm((prev) => ({ ...prev, password: sanitizePasswordInput(event.target.value) }));
+                      if (formErrors.password) setFormErrors((prev) => ({ ...prev, password: null }));
+                    }}
+                    autoComplete="off"
+                    name="admin-password"
+                  />
+                  {formErrors.password && <span className={styles.fieldError}>{formErrors.password}</span>}
+                </label>
+                <div className={styles.modalActions}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

@@ -1,0 +1,307 @@
+.root {
+  position: relative;
+  width: 100%;
+  font-family: var(--font-body);
+  color: var(--color-text);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 14px 8px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card), var(--shadow-glow);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.trigger:hover {
+  box-shadow: var(--shadow-card), inset 0 0 0 1.5px #c9d6ee;
+}
+
+.triggerOpen,
+.triggerOpen:hover {
+  box-shadow: var(--shadow-card), inset 0 0 0 1.5px var(--color-accent), var(--focus-ring);
+}
+
+.placeholder {
+  flex: 1;
+  padding-left: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-muted-dark);
+  transition: transform 0.2s ease;
+}
+
+.triggerOpen .chevron {
+  transform: rotate(180deg);
+}
+
+/* Hero: the selected doctor's name is part of the page heading. */
+.hero .trigger {
+  width: auto;
+  max-width: 100%;
+  display: inline-flex;
+  gap: 8px;
+  min-height: 0;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  box-shadow: 0 12px 28px -14px rgba(29, 78, 216, 0.6), inset 0 0 0 1px var(--color-line);
+}
+
+.hero .triggerOpen {
+  box-shadow: 0 12px 28px -14px rgba(29, 78, 216, 0.6), inset 0 0 0 1.5px var(--color-accent), var(--focus-ring);
+}
+
+.hero .trigger .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 9.5px;
+  border: 0;
+  background: linear-gradient(135deg, #93c5fd, #2563eb);
+  color: #fff;
+}
+
+.hero .trigger .body small {
+  display: none;
+}
+
+.hero .trigger .body b {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--color-primary);
+}
+
+.hero .placeholder {
+  padding: 4px 0 4px 8px;
+  font-size: 15px;
+  white-space: nowrap;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--color-primary);
+}
+
+.hero .chevron {
+  width: 15px;
+  height: 15px;
+}
+
+/* Phones: the dropdown sits beside the title, so the list opens under the whole row. */
+.hero {
+  position: static;
+}
+
+.hero .panel {
+  left: 0;
+  right: 0;
+  width: auto;
+}
+
+@media (min-width: 768px) {
+  .hero {
+    position: relative;
+  }
+
+  .hero .panel {
+    right: auto;
+    width: min(420px, calc(100vw - 32px));
+  }
+}
+
+/* Compact pill used inside the poster popup. */
+.modal .trigger {
+  min-height: 48px;
+  padding: 5px 14px 5px 5px;
+  border-radius: 999px;
+  gap: 10px;
+}
+
+.modal .trigger .avatar {
+  width: 38px;
+  height: 38px;
+  font-size: 13px;
+}
+
+.modal .placeholder {
+  padding-left: 10px;
+  font-size: 14.5px;
+}
+
+.modal .panel {
+  max-height: min(380px, 55vh);
+}
+
+.panel {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: min(440px, 62vh);
+  padding: 10px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 30px 60px -20px rgba(11, 27, 58, 0.45), inset 0 0 0 1px var(--color-line);
+  animation: panelIn 0.18s ease-out both;
+}
+
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-muted-dark);
+}
+
+.search input,
+.search input:focus,
+.search input:focus-visible {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--color-text);
+}
+
+.list {
+  margin-top: 8px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--color-surface-soft);
+  outline: none;
+}
+
+.rowActive,
+.rowActive:hover {
+  background: var(--color-primary-soft);
+}
+
+.avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  object-fit: cover;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.body b,
+.body small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body b { font-size: 14.5px; font-weight: 600; }
+.body small { margin-top: 1px; font-size: 12px; color: var(--color-text-muted); }
+
+.empty,
+.loading {
+  padding: 22px 12px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--color-text-muted);
+}
+
+.more {
+  margin: 6px auto 2px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--color-surface-soft);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toneRed { background: #dbeafe; color: #1d4ed8; }
+.toneMint { background: #e0f2fe; color: #0369a1; }
+.toneBlue { background: #e0e7ff; color: #3730a3; }
+.toneViolet { background: #eaf1ff; color: #2563eb; }
+
+@media (min-width: 768px) {
+  .hero .trigger {
+    gap: 12px;
+    padding: 5px 16px 5px 5px;
+  }
+
+  .hero .trigger .avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 13px;
+  }
+
+  .hero .trigger .body b,
+  .hero .placeholder {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .hero .chevron {
+    width: 20px;
+    height: 20px;
+  }
+}

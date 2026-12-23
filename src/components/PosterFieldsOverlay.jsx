@@ -19,8 +19,15 @@ export function FitText({ text, color, align = 'left', weight = 700 }) {
     span.style.fontSize = '100px';
     const textW = span.offsetWidth;
     if (!textW) return;
-    const size = Math.max(4, Math.min((100 * boxW) / textW, boxH * 0.82));
+    let size = Math.max(4, Math.min((100 * boxW) / textW, boxH * 0.82));
     span.style.fontSize = `${size}px`;
+    // Fonts with optical sizing (e.g. DM Sans) are wider at small sizes than the
+    // 100px measurement suggests: shrink once more if the text still overflows.
+    const finalW = span.offsetWidth;
+    if (finalW > boxW) {
+      size = Math.max(4, (size * boxW) / finalW);
+      span.style.fontSize = `${size}px`;
+    }
   }, []);
 
   useLayoutEffect(() => {
@@ -29,7 +36,12 @@ export function FitText({ text, color, align = 'left', weight = 700 }) {
     const observer = new ResizeObserver(fit);
     if (box) observer.observe(box);
     document.fonts?.ready.then(fit);
-    return () => observer.disconnect();
+    // Web fonts can finish loading after this mounts; measure again when they do.
+    document.fonts?.addEventListener?.('loadingdone', fit);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener?.('loadingdone', fit);
+    };
   }, [fit, text]);
 
   return (

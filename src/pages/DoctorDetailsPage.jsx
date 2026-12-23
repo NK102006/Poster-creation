@@ -2,21 +2,38 @@ import { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../lib/apiClient';
 import PosterGenerator from '../components/PosterGenerator';
 import StudioShell from '../components/StudioShell';
+import DoctorSelect from '../components/DoctorSelect';
+import { doctorHasMissingRequiredFields } from '../lib/doctorFields';
 import styles from './DoctorDetailsPage.module.css';
+
+function formFromDoctor(doc) {
+  return {
+    dynamicFields: doc?.dynamicFields || {},
+    name: doc?.name || '',
+    contactnumber: doc?.contactnumber ? String(doc.contactnumber) : '',
+    clinicName: doc?.clinicName || '',
+    doctorDegree: doc?.doctorDegree || '',
+  };
+}
 
 export default function DoctorDetailsPage({
   user,
   onLogout,
   onBack,
   onBrandClick,
-  onOpenExisting,
   onStartNew,
   existingDoctor = null,
   doctorId = null,
   initialStep = 1,
+  // Existing-doctor poster page: pick a doctor from a dropdown, then theme + preview.
+  pickDoctor = false,
+  onPickDoctor,
+  onEditDoctor,
 }) {
   const [doctor, setDoctor] = useState(existingDoctor);
   const [doctorFields, setDoctorFields] = useState([]);
+  // 'loading' until the field config and the full doctor record are in, then 'ready' or 'error'.
+  const [loadState, setLoadState] = useState(doctorId ? 'loading' : 'ready');
   const [formData, setFormData] = useState({
     dynamicFields: existingDoctor?.dynamicFields || {},
     name: existingDoctor?.name || '',
@@ -39,6 +56,24 @@ export default function DoctorDetailsPage({
 
   const editingExisting = Boolean(doctor || existingDoctor || doctorId);
 
+  // Posters page: the doctor can change while the page (and an open poster popup) stays up.
+  // Start over from the newly picked doctor; the fetch below then fills in the full record.
+  const shownDoctorIdRef = useRef(doctorId);
+  useEffect(() => {
+    if (!pickDoctor || shownDoctorIdRef.current === doctorId) return;
+    shownDoctorIdRef.current = doctorId;
+    const form = formFromDoctor(existingDoctor);
+    const logo = existingDoctor?.logo || null;
+    initialFormRef.current = form;
+    initialLogoRef.current = logo;
+    latestRef.current = { logoFile: null, logoPreview: logo, formData: form };
+    setDoctor(existingDoctor);
+    setFormData(form);
+    setLogoFile(null);
+    setLogoPreview(logo);
+    setLoadState(doctorId ? 'loading' : 'ready');
+  }, [pickDoctor, doctorId, existingDoctor]);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -55,7 +90,11 @@ export default function DoctorDetailsPage({
 
       try {
         const res = await apiRequest(`/doctors/${doctorId}`);
-        if (cancelled || !res?.doctor) return;
+        if (cancelled) return;
+        if (!res?.doctor) {
+          setLoadState('error');
+          return;
+        }
         const latest = latestRef.current;
         setDoctor(res.doctor);
         if (latest.formData === initialFormRef.current) {
@@ -72,8 +111,10 @@ export default function DoctorDetailsPage({
         if (!latest.logoFile && latest.logoPreview === initialLogoRef.current) {
           setLogoPreview(res.doctor.logo || null);
         }
+        setLoadState('ready');
       } catch (err) {
         console.warn('Could not load doctor for poster:', err);
+        if (!cancelled) setLoadState('error');
       }
     })();
     return () => {
@@ -183,6 +224,115 @@ export default function DoctorDetailsPage({
     }
   };
 
+  // Only show a doctor once its record (with a name) is known.
+  const selectedDoctor = !doctorId
+    ? null
+    : [doctor, existingDoctor].find((d) => d?.name && String(d.id) === String(doctorId)) || null;
+
+  const posterGenerator = (
+    <PosterGenerator
+      formData={formData}
+      setFormData={setFormData}
+      formFieldConfig={doctorFields}
+      logoFile={logoFile}
+      setLogoFile={setLogoFile}
+      logoPreview={logoPreview}
+      setLogoPreview={setLogoPreview}
+      onAutoSave={handleAutoSave}
+      onSaveDoctorInitial={handleSaveDoctorInitial}
+      doctor={doctor}
+      initialStep={initialStep}
+      previewOnly={pickDoctor}
+      downloadLockedMessage={
+        pickDoctor && !doctorId ? 'Select a doctor to download'
+          : pickDoctor && loadState === 'loading' ? 'Loading doctor…' : ''
+      }
+      modalDoctorPicker={pickDoctor ? (
+        <DoctorSelect value={selectedDoctor} onChange={onPickDoctor} variant="modal" />
+      ) : null}
+      heading={pickDoctor ? null : (
+        <div className={styles.hero}>
+          {!editingExisting && <p className={styles.eyebrow}>New doctor</p>}
+          <h1 className={styles.heroTitle}>
+            {editingExisting ? 'Create poster' : 'Doctor details'}
+          </h1>
+          <p className={styles.heroSub}>
+            {editingExisting
+              ? `Working on ${doctor?.name || existingDoctor?.name || 'this doctor'}`
+              : 'Fill in the profile and generate a poster'}
+          </p>
+        </div>
+      )}
+    />
+  );
+
+  if (pickDoctor) {
+    const selected = selectedDoctor;
+    const incomplete =
+      loadState === 'ready' && selected && doctorHasMissingRequiredFields(doctorFields, selected);
+
+    let body;
+    if (!doctorId) {
+      // No doctor yet: themes and posters still show, with the details area left blank.
+      body = posterGenerator;
+    } else if (loadState === 'loading') {
+      // Keep the posters up (downloads wait) so a doctor switch doesn't close an open popup.
+      body = posterGenerator;
+    } else if (loadState === 'error') {
+      body = <p className={styles.pickHint}>Could not load this doctor. Please pick again.</p>;
+    } else if (incomplete) {
+      body = (
+        <div className={styles.pickNotice} role="alert">
+          <span>{selected.name}&apos;s profile is missing some required details.</span>
+          <button
+            type="button"
+            className={styles.pickNoticeBtn}
+            onClick={() => onEditDoctor?.(selected, { showMissing: true })}
+          >
+            Complete details
+          </button>
+        </div>
+      );
+    } else {
+      body = posterGenerator;
+    }
+
+    return (
+      <StudioShell
+        user={user}
+        onLogout={onLogout}
+        onBrandClick={onBrandClick || onStartNew}
+        onBack={onBack}
+        backLabel="Back"
+      >
+        <div className={styles.pickHead}>
+          <div className={styles.pickRow}>
+            <h1 className={styles.pickTitle}>Posters for</h1>
+            <div className={styles.pickBar}>
+              <DoctorSelect value={selected} onChange={onPickDoctor} variant="hero" />
+            </div>
+          </div>
+          <p className={styles.pickMeta}>
+            {selected
+              ? [selected.doctorDegree, selected.clinicName].filter(Boolean).join(' · ') || 'Doctor'
+              : 'Select a doctor to fill their details into the posters'}
+            {selected && loadState === 'ready' && !incomplete && onEditDoctor ? (
+              <button
+                type="button"
+                className={styles.switchLink}
+                onClick={() => onEditDoctor(selected)}
+              >
+                Edit doctor details
+              </button>
+            ) : null}
+          </p>
+        </div>
+
+        {body}
+      </StudioShell>
+    );
+  }
+
   return (
     <StudioShell
       user={user}
@@ -190,38 +340,8 @@ export default function DoctorDetailsPage({
       onBrandClick={onBrandClick || onStartNew}
       onBack={onBack}
       backLabel="Back"
-      headerActions={
-        onOpenExisting ? (
-          <button type="button" className={styles.headerAction} onClick={onOpenExisting}>
-            Existing doctors
-          </button>
-        ) : null
-      }
     >
-      <div className={styles.hero}>
-        <h1 className={styles.heroTitle}>
-          {editingExisting ? 'Create poster' : 'Doctor details'}
-        </h1>
-        <p className={styles.heroSub}>
-          {editingExisting
-            ? `Working on ${doctor?.name || existingDoctor?.name || 'this doctor'}`
-            : 'Fill in the profile and generate a poster'}
-        </p>
-      </div>
-
-      <PosterGenerator
-        formData={formData}
-        setFormData={setFormData}
-        formFieldConfig={doctorFields}
-        logoFile={logoFile}
-        setLogoFile={setLogoFile}
-        logoPreview={logoPreview}
-        setLogoPreview={setLogoPreview}
-        onAutoSave={handleAutoSave}
-        onSaveDoctorInitial={handleSaveDoctorInitial}
-        doctor={doctor}
-        initialStep={initialStep}
-      />
+      {posterGenerator}
     </StudioShell>
   );
 }

@@ -1,6 +1,7 @@
 import { appPath, currentAppPath } from './lib/appPath';
 import { useEffect, useState } from 'react';
 import MedicalAtmosphere from './components/MedicalAtmosphere.jsx';
+import { ShellNavContext } from './components/StudioShell.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DoctorHubPage from './pages/DoctorHubPage.jsx';
 import DoctorDetailsPage from './pages/DoctorDetailsPage.jsx';
@@ -10,12 +11,11 @@ import SuperAdminPortal from './pages/SuperAdminPortal.jsx';
 import UserPanel from './pages/UserPanel.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import { clearAuth, readAuth, writeAuth } from './lib/authSession.js';
-import { apiRequest } from './lib/apiClient';
-import { doctorHasMissingRequiredFields } from './lib/doctorFields';
+import { useScrollToTop } from './lib/useScrollToTop.js';
 
 const VIEW_STATE_KEY = 'app_view_state';
 const STAFF_VIEWS = new Set(['admin', 'superadmin', 'userpanel']);
-const ALLOWED_VIEWS = new Set(['hub', 'new', 'existing', 'manage', ...STAFF_VIEWS]);
+const ALLOWED_VIEWS = new Set(['hub', 'new', 'posters', 'existing', 'manage', ...STAFF_VIEWS]);
 
 function readSavedViewState() {
   try {
@@ -138,9 +138,13 @@ export default function App() {
   });
   const [doctorId, setDoctorId] = useState(() => initialAuthView?.doctorId || null);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
-  const [startAtDesign, setStartAtDesign] = useState(false);
   const [showMissingFields, setShowMissingFields] = useState(false);
+  // Where "Back" on the edit page goes: the poster page or the doctor list.
+  const [manageReturn, setManageReturn] = useState('existing');
   const [loginKey, setLoginKey] = useState(0);
+  // Every page (and every doctor's poster page) opens at the top.
+  // On the posters page a doctor switch only swaps the details, so the scroll position stays.
+  useScrollToTop(view, view === 'posters' ? null : doctorId);
 
   const restoreAppState = (historyState) => {
     const stored = readAuth('portal');
@@ -196,8 +200,6 @@ export default function App() {
     setView(nextView);
     if (options.doctorId !== undefined) setDoctorId(options.doctorId);
     if (options.doctor !== undefined) setSelectedDoctor(options.doctor);
-    if (options.startAtDesign !== undefined) setStartAtDesign(Boolean(options.startAtDesign));
-    else if (nextView !== 'new') setStartAtDesign(false);
     writeSavedViewState(nextView, nextDoctorId);
     setAppView(nextView, { doctorId: options.doctorId });
   };
@@ -209,31 +211,20 @@ export default function App() {
 
   const goToNewDoctor = () => {
     setSelectedDoctor(null);
-    setStartAtDesign(false);
-    navigate('new', { doctorId: null, doctor: null, startAtDesign: false });
+    navigate('new', { doctorId: null, doctor: null });
   };
 
-  const editExistingDoctor = (doc, { showMissing = false } = {}) => {
+  const editExistingDoctor = (doc, { showMissing = false, returnTo = 'existing' } = {}) => {
     setShowMissingFields(showMissing);
+    setManageReturn(returnTo);
     setSelectedDoctor(doc);
     navigate('manage', { doctorId: doc.id, doctor: doc });
   };
 
-  // Existing doctors open on the poster preview; incomplete profiles go to the edit page first.
-  const openExistingDoctor = async (doc) => {
-    let incomplete = true;
-    try {
-      const res = await apiRequest('/doctor-fields');
-      incomplete = doctorHasMissingRequiredFields(res?.fields, doc);
-    } catch (err) {
-      console.warn('Could not load fields:', err);
-    }
-    if (incomplete) {
-      editExistingDoctor(doc, { showMissing: true });
-      return;
-    }
+  // Existing doctors open the poster page; with no doctor given, its dropdown starts empty.
+  const openExistingDoctor = (doc = null) => {
     setSelectedDoctor(doc);
-    navigate('new', { doctorId: doc.id, doctor: doc, startAtDesign: true });
+    navigate('posters', { doctorId: doc?.id || null, doctor: doc });
   };
 
   const handleLoginSuccess = (payload) => {
@@ -271,8 +262,7 @@ export default function App() {
         onLogout={handleLogout}
         onBrandClick={goToHub}
         onAddNew={goToNewDoctor}
-        onAccessExisting={() => navigate('existing')}
-        onSelectDoctor={openExistingDoctor}
+        onAccessExisting={() => openExistingDoctor()}
       />
     );
   } else if (view === 'existing') {
@@ -295,16 +285,32 @@ export default function App() {
         showMissingFields={showMissingFields}
         onLogout={handleLogout}
         onBrandClick={goToHub}
-        onBack={() => navigate('existing')}
+        onBack={() =>
+          manageReturn === 'posters'
+            ? openExistingDoctor(selectedDoctor?.id === doctorId ? selectedDoctor : { id: doctorId })
+            : navigate('existing')
+        }
         onStartNew={goToNewDoctor}
-        onContinue={(doc) => {
-          setSelectedDoctor(doc);
-          navigate('new', {
-            doctorId: doc?.id || doctorId,
-            doctor: doc,
-            startAtDesign: true,
-          });
-        }}
+        onContinue={(doc) => openExistingDoctor(doc?.id ? doc : { id: doctorId })}
+      />
+    );
+  } else if (view === 'posters') {
+    screen = (
+      <DoctorDetailsPage
+        // One instance for the whole page: switching doctor keeps theme, filters and an open popup.
+        key="posters"
+        user={currentUser}
+        onLogout={handleLogout}
+        onBrandClick={goToHub}
+        onStartNew={goToNewDoctor}
+        onBack={goToHub}
+        existingDoctor={selectedDoctor?.id === doctorId ? selectedDoctor : null}
+        doctorId={doctorId}
+        pickDoctor
+        onPickDoctor={openExistingDoctor}
+        onEditDoctor={(doc, { showMissing = false } = {}) =>
+          editExistingDoctor(doc, { showMissing, returnTo: 'posters' })
+        }
       />
     );
   } else if (view === 'new') {
@@ -313,12 +319,10 @@ export default function App() {
         user={currentUser}
         onLogout={handleLogout}
         onBrandClick={goToHub}
-        onOpenExisting={() => navigate('existing')}
         onStartNew={goToNewDoctor}
-        onBack={doctorId ? () => navigate('existing') : goToHub}
+        onBack={goToHub}
         existingDoctor={selectedDoctor}
         doctorId={doctorId}
-        initialStep={startAtDesign ? 2 : 1}
       />
     );
   } else {
@@ -328,15 +332,18 @@ export default function App() {
         onLogout={handleLogout}
         onAddNew={goToNewDoctor}
         onAccessExisting={() => navigate('existing')}
-        onSelectDoctor={openExistingDoctor}
       />
     );
   }
 
+  const shellNav = currentUser
+    ? { onDoctorList: () => navigate('existing'), activeView: view }
+    : null;
+
   return (
-    <>
+    <ShellNavContext.Provider value={shellNav}>
       <MedicalAtmosphere />
       {screen}
-    </>
+    </ShellNavContext.Provider>
   );
 }

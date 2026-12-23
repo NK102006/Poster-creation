@@ -29,6 +29,7 @@ const {
   DoctorFields,
   Categories,
   Themes,
+  countFileReferences,
 } = await import('./db.js');
 
 const app = express();
@@ -67,6 +68,18 @@ app.use(cors({
   origin: true,
   credentials: true,
 }));
+// Files saved while handling a request. If the request ends in an error, they are deleted again
+// (unless a record points at them), so a failed save leaves no stray upload behind.
+app.use('/api', (req, res, next) => {
+  req.savedUploads = [];
+  res.on('finish', () => {
+    if (res.statusCode >= 400 && req.savedUploads.length) {
+      removeUnusedUploads(req.savedUploads).catch((err) => console.warn('Could not clean up failed upload:', err.message));
+    }
+  });
+  next();
+});
+
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: true, limit: '100mb' }));
 
@@ -392,7 +405,7 @@ function pickLogoDataUrl(value) {
 }
 
 // Helper to save buffer to disk and return relative path
-async function saveFile(buffer, originalname, subfolder) {
+async function saveFile(buffer, originalname, subfolder, req = null) {
   if (!buffer) return null;
   let ext = originalname ? path.extname(originalname).toLowerCase() : '';
   if (!ext) ext = subfolder === 'logos' ? '.png' : '.jpg';
@@ -400,7 +413,40 @@ async function saveFile(buffer, originalname, subfolder) {
   const relativePath = `uploads/${subfolder}/${filename}`;
   const absolutePath = path.join(UPLOADS_DIR, subfolder, filename);
   await fs.promises.writeFile(absolutePath, buffer);
+  req?.savedUploads?.push(relativePath); // removed again if the request fails
   return relativePath;
+}
+
+// Folders saveFile writes to; only files in these are ever deleted.
+const CLEANABLE_UPLOAD_FOLDERS = ['logos', 'posters', 'festival_posters', 'education_posters', 'videos', 'master_posters'];
+const UPLOAD_PATH_RE = new RegExp(`^uploads[\\\\/](${CLEANABLE_UPLOAD_FOLDERS.join('|')})[\\\\/]([\\w.-]+)$`);
+
+/**
+ * Delete an uploaded file (doctor photo, poster image, master poster) that was replaced or whose
+ * record was deleted. Call it after the database change, with the stored path before and after.
+ * Only files in the upload folders are touched, and only when no record points at them any more.
+ */
+async function removeUnusedUpload(previousPath, currentPath) {
+  const previous = normalizeStoredPath(previousPath);
+  if (!previous || typeof previous !== 'string' || previous === normalizeStoredPath(currentPath)) return;
+  const match = UPLOAD_PATH_RE.exec(previous);
+  if (!match) return; // data URLs, links, other folders: leave alone
+  const [, folder, filename] = match;
+  if (filename.startsWith('.')) return;
+  if (countFileReferences(filename) > 0) return;
+  // Older files may still sit in the legacy server/uploads folder.
+  for (const dir of new Set([UPLOADS_DIR, LEGACY_UPLOADS_DIR])) {
+    try {
+      await fs.promises.unlink(path.join(dir, folder, filename));
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.warn('Could not delete unused upload:', `${folder}/${filename}`, err.message);
+    }
+  }
+}
+
+/** Delete the files of records that were just removed (one by one; files still in use are kept). */
+async function removeUnusedUploads(paths) {
+  for (const p of new Set(paths)) await removeUnusedUpload(p, null);
 }
 
 // Helper to format doctor document for frontend consumption
@@ -681,10 +727,12 @@ app.get('/api/doctors/:id', requireAuth('superadmin', 'admin', 'user'), async (r
 });
 
 // Update doctor profile fields
-app.put('/api/doctors/:id', upload.any(), async (req, res) => {
+app.put('/api/doctors/:id', requireAuth('superadmin', 'admin', 'user'), upload.any(), async (req, res) => {
   try {
     const existing = Doctors.findById(req.params.id);
-    if (!existing) return res.status(404).json({ message: 'Doctor not found' });
+    if (!existing || !(await canAccessDoctor(req.auth, existing))) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
     const doctor = {};
 
     const { name, contactnumber, clinicName, doctorDegree, active } = req.body;
@@ -731,13 +779,14 @@ app.put('/api/doctors/:id', upload.any(), async (req, res) => {
     }
 
     if (logoBuffer) {
-      doctor.logo = await saveFile(logoBuffer, originalName, 'logos');
+      doctor.logo = await saveFile(logoBuffer, originalName, 'logos', req);
     } else if (String(req.body.removeLogo || '') === 'true') {
       // Photo removed on the profile page (a new upload in the same request wins).
       doctor.logo = null;
     }
 
     const saved = Doctors.update(existing._id, doctor);
+    await removeUnusedUpload(existing.logo, saved?.logo);
     return res.status(200).json({
       success: true,
       message: 'Doctor updated',
@@ -767,9 +816,15 @@ app.patch('/api/doctors/:id/status', async (req, res) => {
 });
 
 // Delete doctor
-app.delete('/api/doctors/:id', async (req, res) => {
+app.delete('/api/doctors/:id', requireAuth('superadmin', 'admin', 'user'), async (req, res) => {
   try {
-    if (!Doctors.remove(req.params.id)) return res.status(404).json({ message: 'Doctor not found' });
+    const existing = Doctors.findById(req.params.id);
+    if (!existing || !(await canAccessDoctor(req.auth, existing))) {
+      return res.status(404).json({ message: 'Doctor not found' });
+    }
+    const files = Doctors.filesOfDoctor(existing._id);
+    Doctors.remove(existing._id);
+    await removeUnusedUploads(files);
     return res.status(200).json({ success: true, message: 'Doctor removed' });
   } catch (error) {
     console.error('Error deleting doctor:', error);
@@ -856,7 +911,7 @@ app.post('/api/doctors', requireAuth('superadmin', 'admin', 'user'), upload.any(
       if (doctorDegree !== undefined) patch.doctorDegree = cleanedDegree;
       if (cleanedContact !== null) patch.contactnumber = cleanedContact;
       patch.dynamicFields = { ...existing.dynamicFields, ...parsedDynamicFields };
-      if (logoBuffer) patch.logo = await saveFile(logoBuffer, logoName, 'logos');
+      if (logoBuffer) patch.logo = await saveFile(logoBuffer, logoName, 'logos', req);
 
       let doctor;
       if (posterBuffer) {
@@ -865,7 +920,7 @@ app.post('/api/doctors', requireAuth('superadmin', 'admin', 'user'), upload.any(
         else if (posterKind === 'gk') posterSubfolder = 'education_posters';
         else if (posterKind === 'video') posterSubfolder = 'videos';
 
-        const posterPath = await saveFile(posterBuffer, posterName, posterSubfolder);
+        const posterPath = await saveFile(posterBuffer, posterName, posterSubfolder, req);
         patch.poster = posterPath;
         if (countDownload) {
           patch.downloadCount = (Number(existing.downloadCount) || 0) + 1;
@@ -881,6 +936,8 @@ app.post('/api/doctors', requireAuth('superadmin', 'admin', 'user'), upload.any(
       } else {
         doctor = Doctors.update(existing._id, patch);
       }
+      await removeUnusedUpload(existing.logo, doctor?.logo);
+      await removeUnusedUpload(existing.poster, doctor?.poster);
 
       return res.status(200).json({
         success: true,
@@ -893,7 +950,7 @@ app.post('/api/doctors', requireAuth('superadmin', 'admin', 'user'), upload.any(
       return res.status(400).json({ success: false, message: 'Doctor logo is required.' });
     }
 
-    const logoPath = logoBuffer ? await saveFile(logoBuffer, logoName, 'logos') : null;
+    const logoPath = logoBuffer ? await saveFile(logoBuffer, logoName, 'logos', req) : null;
 
     let ownerUser = isValidId(ownerUserId) && Users.findById(ownerUserId) ? ownerUserId : null;
     if (req.auth?.role === 'user') {
@@ -926,7 +983,7 @@ app.post('/api/doctors', requireAuth('superadmin', 'admin', 'user'), upload.any(
       else if (posterKind === 'gk') posterSubfolder = 'education_posters';
       else if (posterKind === 'video') posterSubfolder = 'videos';
 
-      const posterPath = await saveFile(posterBuffer, posterName, posterSubfolder);
+      const posterPath = await saveFile(posterBuffer, posterName, posterSubfolder, req);
       docData.poster = posterPath;
       docData.posters = [
         {
@@ -1010,9 +1067,11 @@ async function updateUserRecord(user, { empid, password, ownerAdmin, createdAt, 
   return formatUser(Users.update(user._id, patch));
 }
 
-/** Deleting a user cascades to their doctors (foreign key ON DELETE CASCADE). */
+/** Deleting a user cascades to their doctors (foreign key ON DELETE CASCADE); their photos and posters go too. */
 async function deleteUserAndDoctors(userId) {
+  const files = Doctors.filesOwnedByUser(userId);
   Users.remove(userId);
+  await removeUnusedUploads(files);
 }
 
 const ADMIN_CSV_HEADERS = ['id', 'username', 'password', 'createdAt', 'updatedAt'];
@@ -1294,10 +1353,15 @@ app.put('/api/superadmin/doctor-fields/:id', requireAuth('superadmin'), async (r
 
 app.delete('/api/superadmin/doctor-fields/:id', requireAuth('superadmin'), async (req, res) => {
   try {
-    if (!DoctorFields.remove(req.params.id)) {
+    const field = DoctorFields.findById(req.params.id);
+    if (!field || !DoctorFields.remove(field._id)) {
       return res.status(404).json({ success: false, message: 'Field not found' });
     }
-    res.json({ success: true });
+    // Erase the field's values from every doctor and its boxes from every poster layout.
+    // Standard fields live in their own doctor columns, so only custom values are removed.
+    const doctorsCleared = field.isStandard ? 0 : Doctors.removeDynamicField(field.key);
+    const postersUpdated = PosterTemplates.removeFieldKey(field.key);
+    res.json({ success: true, doctorsCleared, postersUpdated });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1428,8 +1492,10 @@ app.delete('/api/superadmin/admins/:id', requireAuth('superadmin'), async (req, 
     if (!isValidId(req.params.id)) {
       return res.status(400).json({ message: 'Invalid admin ID' });
     }
-    // Foreign keys cascade: admin -> employees -> doctors -> generated posters.
+    // Foreign keys cascade: admin -> employees -> doctors -> generated posters. Photos and posters are files, so delete them here.
+    const files = Doctors.filesOwnedByAdmin(req.params.id);
     if (!Admins.remove(req.params.id)) return res.status(404).json({ message: 'Admin not found' });
+    await removeUnusedUploads(files);
     return res.json({ success: true, message: 'Admin deleted' });
   } catch (error) {
     console.error('Error deleting admin:', error);
@@ -1745,7 +1811,9 @@ app.post('/api/admin/users/:userId/doctors/import', requireAuth('superadmin', 'a
         const fields = doctorFieldsFromCsv(row, { ownerUser });
         const posters = parsePostersCell(row.posters);
         if (doctor) {
+          const oldFiles = [doctor.logo, doctor.poster, ...Doctors.posterImagesOf(doctor._id)];
           Doctors.updateWithPosters(doctor._id, fields, posters);
+          await removeUnusedUploads(oldFiles);
           updated += 1;
         } else {
           Doctors.create(fields, posters);
@@ -2005,12 +2073,12 @@ app.post('/api/admin/collections/:collection', requireAuth('superadmin', 'admin'
 
     if (body.logo && typeof body.logo === 'string' && body.logo.startsWith('data:')) {
       const logoBuffer = Buffer.from(body.logo.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-      body.logo = await saveFile(logoBuffer, null, 'logos');
+      body.logo = await saveFile(logoBuffer, null, 'logos', req);
     }
     let posters = [];
     if (body.poster && typeof body.poster === 'string' && body.poster.startsWith('data:')) {
       const posterBuffer = Buffer.from(body.poster.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-      body.poster = await saveFile(posterBuffer, null, 'posters');
+      body.poster = await saveFile(posterBuffer, null, 'posters', req);
       posters = [{ image: body.poster, downloads: 0, createdAt: new Date() }];
     }
 
@@ -2067,21 +2135,24 @@ app.put('/api/admin/collections/:collection/:id', requireAuth('superadmin', 'adm
       return res.status(400).json({ message: 'Doctor logo is required.' });
     }
 
-    if (body.logo && typeof body.logo === 'string' && body.logo.startsWith('data:')) {
-      const logoBuffer = Buffer.from(body.logo.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-      body.logo = await saveFile(logoBuffer, null, 'logos');
-    }
-    if (body.poster && typeof body.poster === 'string' && body.poster.startsWith('data:')) {
-      const posterBuffer = Buffer.from(body.poster.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-      body.poster = await saveFile(posterBuffer, null, 'posters');
-    }
-
+    // Check access before writing any files, so a refused request leaves nothing behind.
     const existing = Doctors.findById(req.params.id);
     if (!existing || !(await canAccessDoctor(req.auth, existing))) {
       return res.status(404).json({ message: 'Document not found' });
     }
 
+    if (body.logo && typeof body.logo === 'string' && body.logo.startsWith('data:')) {
+      const logoBuffer = Buffer.from(body.logo.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+      body.logo = await saveFile(logoBuffer, null, 'logos', req);
+    }
+    if (body.poster && typeof body.poster === 'string' && body.poster.startsWith('data:')) {
+      const posterBuffer = Buffer.from(body.poster.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+      body.poster = await saveFile(posterBuffer, null, 'posters', req);
+    }
+
     const doctor = Doctors.update(existing._id, await doctorPatchFromBody(body, req.auth));
+    await removeUnusedUpload(existing.logo, doctor?.logo);
+    await removeUnusedUpload(existing.poster, doctor?.poster);
     res.status(200).json({ success: true, data: formatDoctor(doctor) });
   } catch (err) {
     res.status(err.status || 500).json({ message: err.message || 'Error updating document' });
@@ -2105,13 +2176,15 @@ app.delete('/api/admin/collections/:collection/:id', requireAuth('superadmin', '
       if (!existing || !(await canAccessDoctor(req.auth, existing))) {
         return res.status(404).json({ message: 'Document not found' });
       }
+      const files = Doctors.filesOfDoctor(existing._id);
       Doctors.remove(existing._id);
+      await removeUnusedUploads(files);
     } else {
       const existing = Users.findById(req.params.id);
       if (!existing || !(await assertUserInScope(req.auth, existing))) {
         return res.status(404).json({ message: 'Document not found' });
       }
-      Users.remove(existing._id);
+      await deleteUserAndDoctors(existing._id);
     }
 
     res.status(200).json({ success: true, message: 'Document deleted' });
@@ -2266,7 +2339,7 @@ app.post('/api/superadmin/posters', requireAuth('superadmin'), upload.any(), asy
 
     const posterFile = req.files?.find((f) => f.fieldname === 'posterFile');
     if (posterFile) {
-      posterlink = await saveFile(posterFile.buffer, posterFile.originalname, 'master_posters');
+      posterlink = await saveFile(posterFile.buffer, posterFile.originalname, 'master_posters', req);
     }
 
     if (!posterlink) {
@@ -2308,12 +2381,13 @@ app.put('/api/superadmin/posters/:id', requireAuth('superadmin'), upload.any(), 
     const { uploaddate } = req.body;
     let { color, month } = req.body;
     let category = req.body.category;
-    if (!PosterTemplates.findById(req.params.id)) return res.status(404).json({ message: 'Poster not found' });
+    const existingPoster = PosterTemplates.findById(req.params.id);
+    if (!existingPoster) return res.status(404).json({ message: 'Poster not found' });
     const poster = {};
 
     const posterFile = req.files?.find((f) => f.fieldname === 'posterFile');
     if (posterFile) {
-      poster.posterlink = await saveFile(posterFile.buffer, posterFile.originalname, 'master_posters');
+      poster.posterlink = await saveFile(posterFile.buffer, posterFile.originalname, 'master_posters', req);
     } else if (req.body.posterlink) {
       poster.posterlink = req.body.posterlink;
     }
@@ -2338,6 +2412,7 @@ app.put('/api/superadmin/posters/:id', requireAuth('superadmin'), upload.any(), 
     if (uploaddate) poster.uploaddate = new Date(uploaddate);
 
     const saved = PosterTemplates.update(req.params.id, poster);
+    await removeUnusedUpload(existingPoster.posterlink, saved?.posterlink);
     res.status(200).json({ success: true, poster: formatPosterTemplate(saved) });
   } catch (error) {
     console.error('Error updating poster:', error);
@@ -2359,7 +2434,9 @@ app.patch('/api/superadmin/posters/:id/toggle-status', requireAuth('superadmin')
 
 app.delete('/api/superadmin/posters/:id', requireAuth('superadmin'), async (req, res) => {
   try {
-    if (!PosterTemplates.remove(req.params.id)) return res.status(404).json({ message: 'Poster not found' });
+    const existing = PosterTemplates.findById(req.params.id);
+    if (!existing || !PosterTemplates.remove(existing._id)) return res.status(404).json({ message: 'Poster not found' });
+    await removeUnusedUpload(existing.posterlink, null);
     res.status(200).json({ success: true });
   } catch (error) {
     console.error('Error deleting poster:', error);
@@ -2460,10 +2537,13 @@ app.patch('/api/superadmin/categories/:id/toggle-status', requireAuth('superadmi
 
 app.delete('/api/superadmin/categories/:id', requireAuth('superadmin'), async (req, res) => {
   try {
-    if (!Categories.remove(req.params.id)) {
+    const category = Categories.findById(req.params.id);
+    if (!category || !Categories.remove(category._id)) {
       return res.status(404).json({ message: 'Category not found' });
     }
-    res.status(200).json({ success: true, message: 'Category deleted successfully' });
+    // Its posters stay, without a category, until one is chosen again.
+    const uncategorised = PosterTemplates.clearCategory(category.name);
+    res.status(200).json({ success: true, message: 'Category deleted successfully', uncategorised });
   } catch (error) {
     console.error('Error deleting category:', error);
     res.status(500).json({ message: 'Failed to delete category' });
@@ -2573,6 +2653,8 @@ app.put('/api/superadmin/themes/:id', requireAuth('superadmin'), async (req, res
 
     if (oldName.toLowerCase() !== trimmed.toLowerCase()) {
       PosterTemplates.renameColor(oldName, trimmed);
+      // Older posters may store the theme's slug instead of its name.
+      if (theme.slug && theme.slug.toLowerCase() !== oldName.toLowerCase()) PosterTemplates.renameColor(theme.slug, trimmed);
     }
 
     res.status(200).json({ success: true, theme: saved });
@@ -2602,7 +2684,10 @@ app.delete('/api/superadmin/themes/:id', requireAuth('superadmin'), async (req, 
     }
     Themes.remove(theme._id);
     // Remove the master posters built on this theme. Posters already saved on doctors are separate copies and stay.
-    const deletedCount = PosterTemplates.removeByColors([theme.name, theme.slug].filter(Boolean));
+    const themeNames = [theme.name, theme.slug].filter(Boolean);
+    const posterFiles = PosterTemplates.filesByColors(themeNames);
+    const deletedCount = PosterTemplates.removeByColors(themeNames);
+    await removeUnusedUploads(posterFiles);
     res.status(200).json({ success: true, message: 'Theme deleted successfully', deletedPosters: deletedCount });
   } catch (error) {
     console.error('Error deleting theme:', error);

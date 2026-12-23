@@ -7,6 +7,7 @@ import { enabledFormFields, isFullWidthDoctorField } from '../lib/doctorFields';
 import styles from './DoctorManagePage.module.css';
 import adminStyles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import ModalPortal from '../components/ModalPortal';
 
 const isPhotoField = (f) => f.key === 'logo' || f.key === 'photo' || f.type === 'file';
 
@@ -670,31 +671,33 @@ export default function DoctorManagePage({
       )}
 
       {showCropModal && originalLogoUrl && (
-        <div className={styles.cropOverlay}>
-          <div className={styles.cropModal}>
-            <h3 className={styles.cropTitle}>Adjust photo</h3>
-            <LogoCanvas
-              logoSrc={originalLogoUrl}
-              initialState={logoCropState}
-              onChange={(dataUrl, state) => {
-                setCroppedLogoData(dataUrl);
-                if (state) setTempLogoCropState(state);
-              }}
-            />
-            <div className={styles.cropActions}>
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                onClick={() => setShowCropModal(false)}
-              >
-                Cancel
-              </button>
-              <button type="button" className={styles.primaryBtn} onClick={handleApplyCrop}>
-                Apply
-              </button>
+        <ModalPortal>
+          <div className={styles.cropOverlay}>
+            <div className={styles.cropModal}>
+              <h3 className={styles.cropTitle}>Adjust photo</h3>
+              <LogoCanvas
+                logoSrc={originalLogoUrl}
+                initialState={logoCropState}
+                onChange={(dataUrl, state) => {
+                  setCroppedLogoData(dataUrl);
+                  if (state) setTempLogoCropState(state);
+                }}
+              />
+              <div className={styles.cropActions}>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  onClick={() => setShowCropModal(false)}
+                >
+                  Cancel
+                </button>
+                <button type="button" className={styles.primaryBtn} onClick={handleApplyCrop}>
+                  Apply
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </StudioShell>
   );

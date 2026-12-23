@@ -10,7 +10,9 @@ import { sanitizePhoneInput, validatePassword, validatePhoneNumber } from '../fe
 import { enabledFormFields, isFullWidthDoctorField } from '../lib/doctorFields';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
+import ModalPortal from '../components/ModalPortal';
 
+import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 function getItemId(item) {
   return item?.id || item?._id || '';
 }
@@ -242,11 +244,22 @@ export default function UserPanel({
           orderable: false,
           searchable: false,
           className: styles.colId,
-          render: (data) => {
+          render: (data, type, row) => {
             if (data) {
               return `<img src="${data}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #e8f0fe;" />`;
             }
-            return '—';
+            if (!embedded) return '—';
+            // Rep view: initials instead of a dash when there is no photo.
+            const initials = String(row?.name || '')
+              .replace(/^Dr\.?\s*/i, '')
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join('')
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '');
+            return `<span class="${styles.repInitials}" aria-hidden="true">${initials || 'DR'}</span>`;
           },
         },
         { title: 'Name', data: 'name', className: styles.nameCell },
@@ -321,6 +334,7 @@ export default function UserPanel({
         paginate: { previous: 'Prev', next: 'Next' },
       },
     });
+    mountCustomLengthMenu(table);
 
     function onClick(event) {
       const button = event.target.closest('button[data-action]');
@@ -378,7 +392,7 @@ export default function UserPanel({
       tableRef.current = null;
       host.innerHTML = '';
     };
-  }, [isLoggedIn]);
+  }, [isLoggedIn, embedded]);
 
   useEffect(() => {
     dateFromRef.current = dateFrom;
@@ -533,7 +547,6 @@ export default function UserPanel({
   if (!isLoggedIn) {
     return (
       <StaffLogin
-        mark="U"
         subtitle="Userpanel"
         usernameLabel="Username or employee ID"
         error={loginError}
@@ -605,60 +618,62 @@ export default function UserPanel({
       </div>
 
       {showModal && (
-        <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
-          <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
-            <h2 className={styles.modalTitle}>{editingItem ? 'Edit doctor' : 'Add doctor'}</h2>
-            <form onSubmit={handleSave} className={`${styles.form} ${styles.doctorFormGrid}`}>
-              {enabledFormFields(doctorFields).map((field) => {
-                const isDynamic = !field.isStandard;
-                const value = isDynamic ? (formData.dynamicFields?.[field.key] ?? '') : (formData[field.key] ?? '');
-                const fullWidth = isFullWidthDoctorField(field);
+        <ModalPortal>
+          <div className={`${styles.modalOverlay} ${closingModal ? styles.closing : ''}`} onClick={closeModal}>
+            <div className={styles.modal} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+              <h2 className={styles.modalTitle}>{editingItem ? 'Edit doctor' : 'Add doctor'}</h2>
+              <form onSubmit={handleSave} className={`${styles.form} ${styles.doctorFormGrid}`}>
+                {enabledFormFields(doctorFields).map((field) => {
+                  const isDynamic = !field.isStandard;
+                  const value = isDynamic ? (formData.dynamicFields?.[field.key] ?? '') : (formData[field.key] ?? '');
+                  const fullWidth = isFullWidthDoctorField(field);
 
-                return (
-                  <label key={field.key} className={styles.field}>
-                    <span>{field.key === 'contactnumber' ? 'Whatsapp number' : field.label} {field.required ? '*' : ''}</span>
-                    <input
-                      type={field.type || 'text'}
-                      inputMode={field.key === 'contactnumber' ? 'numeric' : undefined}
-                      minLength={field.key === 'contactnumber' ? 10 : undefined}
-                      maxLength={field.key === 'contactnumber' ? 10 : undefined}
-                      pattern={field.key === 'contactnumber' ? '[0-9]{10}' : undefined}
-                      value={value}
-                      onChange={(event) => {
-                        const next = field.key === 'contactnumber'
-                          ? sanitizePhoneInput(event.target.value)
-                          : event.target.value;
+                  return (
+                    <label key={field.key} className={styles.field}>
+                      <span>{field.key === 'contactnumber' ? 'Whatsapp number' : field.label} {field.required ? '*' : ''}</span>
+                      <input
+                        type={field.type || 'text'}
+                        inputMode={field.key === 'contactnumber' ? 'numeric' : undefined}
+                        minLength={field.key === 'contactnumber' ? 10 : undefined}
+                        maxLength={field.key === 'contactnumber' ? 10 : undefined}
+                        pattern={field.key === 'contactnumber' ? '[0-9]{10}' : undefined}
+                        value={value}
+                        onChange={(event) => {
+                          const next = field.key === 'contactnumber'
+                            ? sanitizePhoneInput(event.target.value)
+                            : event.target.value;
 
-                        setFormData((prev) => {
-                          if (isDynamic) {
-                            return { ...prev, dynamicFields: { ...prev.dynamicFields, [field.key]: next } };
+                          setFormData((prev) => {
+                            if (isDynamic) {
+                              return { ...prev, dynamicFields: { ...prev.dynamicFields, [field.key]: next } };
+                            }
+                            return { ...prev, [field.key]: next };
+                          });
+                          if (formFieldErrors[field.key]) setFormFieldErrors((prev) => ({ ...prev, [field.key]: null }));
+                        }}
+                        onBlur={(event) => {
+                          if (field.key === 'contactnumber') {
+                            const err = validatePhoneNumber(event.target.value);
+                            if (err) setFormFieldErrors((prev) => ({ ...prev, contactnumber: err }));
                           }
-                          return { ...prev, [field.key]: next };
-                        });
-                        if (formFieldErrors[field.key]) setFormFieldErrors((prev) => ({ ...prev, [field.key]: null }));
-                      }}
-                      onBlur={(event) => {
-                        if (field.key === 'contactnumber') {
-                          const err = validatePhoneNumber(event.target.value);
-                          if (err) setFormFieldErrors((prev) => ({ ...prev, contactnumber: err }));
-                        }
-                      }}
-                    />
-                    {formFieldErrors[field.key] && <span className={styles.fieldError}>{formFieldErrors[field.key]}</span>}
-                  </label>
-                );
-              })}
-              <div className={`${styles.modalActions} ${styles.detailFieldFull}`}>
-                <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
-                  Cancel
-                </button>
-                <button type="submit" className={styles.primaryBtn} disabled={saving}>
-                  {saving ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
+                        }}
+                      />
+                      {formFieldErrors[field.key] && <span className={styles.fieldError}>{formFieldErrors[field.key]}</span>}
+                    </label>
+                  );
+                })}
+                <div className={`${styles.modalActions} ${styles.detailFieldFull}`}>
+                  <button type="button" className={styles.secondaryBtn} onClick={closeModal}>
+                    Cancel
+                  </button>
+                  <button type="submit" className={styles.primaryBtn} disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </>
   );
@@ -671,14 +686,15 @@ export default function UserPanel({
         onBrandClick={onBrandClick}
         onBack={onBack}
         backLabel="Home"
-        wide
-        subheaderExtra={<h1 className={styles.pageTitle}>Doctors list</h1>}
+        subheaderExtra={<h1 className={`${styles.pageTitle} ${styles.repTitle}`}>Doctors list</h1>}
       >
-        <div className={styles.toolbar}>
-          {dateFilters}
-          <div className={styles.toolbarActions}>{listActions}</div>
+        <div className={styles.repView}>
+          <div className={styles.toolbar}>
+            {dateFilters}
+            <div className={styles.toolbarActions}>{listActions}</div>
+          </div>
+          {listBody}
         </div>
-        {listBody}
       </StudioShell>
     );
   }

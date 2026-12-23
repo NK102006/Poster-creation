@@ -21,7 +21,7 @@
   padding: 24px;
   background:
     radial-gradient(ellipse 70% 50% at 50% -10%, rgba(74, 159, 212, 0.16), transparent 55%),
-    linear-gradient(165deg, var(--color-bg-deep) 0%, var(--color-bg) 50%, #f5fafd 100%);
+    linear-gradient(165deg, var(--color-bg-deep) 0%, var(--color-bg) 50%, #faf9ff 100%);
 }
 
 .loginCard {
@@ -1453,6 +1453,11 @@
     flex-wrap: nowrap;
     overflow-x: auto;
   }
+  /* The top row holds the "Show N" dropdown: it must not clip the open menu. */
+  .dtHost :global(.dt-layout-row:first-child:not(.dt-layout-table)) {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
   .dtHost :global(.dt-layout-end) {
     justify-content: flex-end !important;
     text-align: right !important;
@@ -1676,4 +1681,414 @@
   left: auto;
   right: 14px;
   transform: none;
+}
+
+/* ==========================================================================
+   Rep doctor list (UserPanel embedded in the rep app) — bento, mobile first.
+   Scoped under .repView so the staff portals keep their own look.
+   ========================================================================== */
+.repTitle {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  color: var(--color-text);
+}
+
+.repView {
+  width: 100%;
+}
+
+.repView .toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.repView .toolbarActions {
+  margin-left: 0;
+  justify-content: stretch;
+}
+
+.repView .toolbarActions > * {
+  flex: 1;
+}
+
+.repView .toolbarBtn {
+  min-height: 46px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.repView .primaryBtn {
+  border: 0;
+  background: var(--gradient-primary);
+  box-shadow: 0 12px 24px -10px rgba(37, 99, 235, 0.7);
+}
+
+.repView .secondaryBtn {
+  border: 0;
+  background: #fff;
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+}
+
+.repView .secondaryBtn:hover {
+  background: var(--color-surface-soft);
+  color: var(--color-text);
+}
+
+.repView .clearDatesBtn {
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  min-height: 40px;
+  padding: 0 14px;
+  align-self: center;
+}
+
+.repView .error {
+  border-radius: var(--radius-sm);
+}
+
+.repView .tableCard {
+  padding: 14px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card), var(--shadow-glow);
+}
+
+.repView .dtHost :global(.dt-search input),
+.repView .dtHost :global(.dt-length select) {
+  min-height: 42px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface-soft);
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  font-size: 16px;
+}
+
+.repView .dtHost :global(.dt-paging .dt-paging-button) {
+  border-radius: 999px !important;
+}
+
+.repView .dtHost :global(.dt-paging .dt-paging-button.current) {
+  background: var(--color-navy) !important;
+  border-color: var(--color-navy) !important;
+  color: #fff !important;
+}
+
+.repView .dtHost :global(table.dataTable > tbody > tr > *),
+.repView .dtHost :global(table.dataTable > tbody > tr > .sorting_1),
+.repView .dtHost :global(table.dataTable > tbody > tr > .dt-ordering-asc),
+.repView .dtHost :global(table.dataTable > tbody > tr > .dt-ordering-desc) {
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+.repView .dtHost :global(table.dataTable > tbody > tr),
+.repView .dtHost :global(table.dataTable > tbody > tr > *) {
+  border-top: 0 !important;
+}
+
+.repView .dtHost :global(table.dataTable > thead > tr > *) {
+  border-bottom: 0 !important;
+}
+
+.repView .table th {
+  background: var(--color-surface-soft);
+  border-bottom: 0;
+  color: var(--color-text-muted-dark);
+}
+
+.repView .table th:first-child {
+  border-radius: 12px 0 0 12px;
+}
+
+.repView .table th:last-child {
+  border-radius: 0 12px 12px 0;
+}
+
+.repView .table td {
+  border-bottom-color: var(--color-line);
+}
+
+.repView .table tbody tr:hover {
+  background: var(--color-primary-soft);
+}
+
+.repView .repInitials {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: linear-gradient(135deg, #93c5fd, #2563eb);
+}
+
+@media (max-width: 767px) {
+  .repView .repInitials {
+    width: 42px;
+    height: 42px;
+    font-size: 13px;
+  }
+}
+
+.repView .editBtn,
+.repView .deleteBtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+}
+
+.repView .editBtn {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* Phones: each row becomes a card. Column order: logo, name, clinic, created,
+   contact, degree, status, edit, delete, continue. */
+@media (max-width: 767px) {
+  .repTitle {
+    font-size: 26px;
+  }
+
+  .repView .tableCard {
+    padding: 10px;
+  }
+
+  /* Length + search share one row; info + paging share the bottom row. */
+  .repView .dtHost :global(div.dt-container div.dt-layout-row:not(.dt-layout-table)) {
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 10px;
+  }
+
+  .repView .dtHost :global(div.dt-container div.dt-layout-row:not(.dt-layout-table) div.dt-layout-cell) {
+    display: flex !important;
+    align-items: center;
+    text-align: left;
+    margin: 0 !important;
+  }
+
+  .repView .dtHost :global(div.dt-container div.dt-layout-row:not(.dt-layout-table) div.dt-layout-cell > *) {
+    margin: 0 !important;
+  }
+
+  .repView .dtHost :global(div.dt-container div.dt-layout-row:not(.dt-layout-table) div.dt-layout-cell.dt-layout-end) {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .repView .dtHost :global(.dt-search) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .repView .dtHost :global(.dt-search label) {
+    flex: none;
+    width: auto;
+  }
+
+  .repView .dtHost :global(div.dt-container .dt-search input) {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .repView .dtHost :global(div.dt-container.dt-empty-footer tbody > tr:last-child > *),
+  .repView .dtHost :global(table.dataTable > tbody > tr:last-child > *) {
+    border-bottom: 0 !important;
+  }
+
+  .repView .table :global(thead) {
+    display: none;
+  }
+
+  .repView .table,
+  .repView .table :global(tbody) {
+    display: block;
+    width: 100%;
+  }
+
+  /* Each doctor is a card:
+       [photo] Name ............ [status]
+               Clinic
+               Degree · Contact · Created
+               ──────────────────────────
+                          [edit] [delete] [→]
+     Columns: 1 logo, 2 name, 3 clinic, 4 created, 5 contact, 6 degree,
+     7 status, 8 edit, 9 delete, 10 continue. */
+  .repView .table tbody tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    margin-bottom: 10px;
+    padding: 14px 14px 12px 68px;
+    border-radius: 20px;
+    background: var(--color-surface-soft);
+  }
+
+  /* Divider that also forces the buttons onto their own row. */
+  .repView .table tbody tr::after {
+    content: '';
+    order: 8;
+    flex-basis: 100%;
+    height: 1px;
+    margin: 12px 0 10px;
+    background: var(--color-line);
+  }
+
+  .repView .table tbody tr:hover {
+    background: var(--color-primary-soft);
+  }
+
+  .repView .table td {
+    display: block;
+    width: auto !important;
+    padding: 0;
+    border: 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+  }
+
+  .repView .table td:nth-child(1) {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    width: 42px !important;
+    height: 42px;
+  }
+
+  .repView .table td:nth-child(1) img {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .repView .table td:nth-child(2) {
+    order: 1;
+    flex: 1;
+    min-width: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--color-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .repView .table td:nth-child(7) {
+    order: 2;
+    flex: none;
+    margin-left: auto;
+  }
+
+  .repView .table td:nth-child(3) {
+    order: 3;
+    flex-basis: 100%;
+    margin-top: -2px;
+    font-size: 13px;
+    color: var(--color-text-muted-dark);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Degree · contact · created on one line (wraps on very narrow phones). */
+  .repView .table td:nth-child(6) { order: 4; }
+  .repView .table td:nth-child(5) { order: 5; }
+  .repView .table td:nth-child(4) { order: 6; }
+
+  .repView .table td:nth-child(4),
+  .repView .table td:nth-child(5),
+  .repView .table td:nth-child(6) {
+    margin-top: 4px;
+    white-space: nowrap;
+  }
+
+  .repView .table td:nth-child(5)::before,
+  .repView .table td:nth-child(4)::before {
+    content: '·';
+    margin-right: 8px;
+    color: #b6c2d9;
+  }
+
+  .repView .table td:nth-child(8),
+  .repView .table td:nth-child(9),
+  .repView .table td:nth-child(10) {
+    order: 9;
+    flex: none;
+  }
+
+  .repView .table td:nth-child(8) {
+    margin-left: auto;
+  }
+
+  /* "No records" / "Loading" row: one plain full-width cell. */
+  .repView .table tbody tr:has(> td:only-child) {
+    padding: 14px;
+  }
+
+  .repView .table tbody tr:has(> td:only-child)::after {
+    display: none;
+  }
+
+  .repView .table td:only-child {
+    position: static;
+    flex: 1;
+    width: 100% !important;
+    height: auto;
+    padding: 18px 0;
+    text-align: center;
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 768px) {
+  .repView .toolbar {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .repView .toolbarActions {
+    margin-left: auto;
+  }
+
+  .repView .toolbarActions > * {
+    flex: none;
+  }
+
+  .repView .toolbarBtn {
+    padding: 0 20px;
+  }
+
+  .repView .tableCard {
+    padding: 18px 20px 14px;
+    border-radius: var(--radius-xl);
+  }
+
+  .repTitle {
+    font-size: 40px;
+  }
 }

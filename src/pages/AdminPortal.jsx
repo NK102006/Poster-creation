@@ -11,6 +11,7 @@ import { validatePassword } from '../features/auth/validators';
 import UsersDoctorsBoard from './UsersDoctorsBoard';
 import styles from './AdminPortal.module.css';
 import { errorAlert } from '../lib/alerts';
+import BrandIcon from '../components/BrandIcon';
 
 function getItemId(item) {
   return item?.id || item?._id || '';
@@ -179,7 +180,6 @@ export default function AdminPortal() {
   if (!isLoggedIn) {
     return (
       <StaffLogin
-        mark="A"
         subtitle="Admin"
         error={loginError}
         username={username}
@@ -206,9 +206,9 @@ export default function AdminPortal() {
       />
       <aside className={`${styles.sidebar} ${sidebarOpen ? styles.open : ''}`}>
         <div className={styles.sidebarTop} onClick={() => { window.location.href = appPath('/'); }} style={{ cursor: 'pointer' }}>
-          <div className={styles.brandMark}>A</div>
+          <div className={styles.brandMark}><BrandIcon size={30} /></div>
           <div>
-            <div className={styles.brandName}>MedPortal</div>
+            <div className={styles.brandName}>MediFeed</div>
             <div className={styles.brandSub}>Admin</div>
           </div>
         </div>

@@ -4,7 +4,9 @@ import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { POSTER_THEMES } from './Poster';
 import PosterCarousel, { PosterPage } from './PosterCarousel';
+import { CategoryPills, MONTHS, MonthSelect, usePosterCategories } from './PosterFilters';
 import LogoCanvas from './LogoCanvas';
+import BottomSheetSelect from './BottomSheetSelect';
 import {
   mapThemeToRiskFactor,
   renderBlankPosterBlob,
@@ -16,6 +18,7 @@ import styles from './PosterGenerator.module.css';
 import { sanitizePhoneInput, validatePhoneNumber } from '../features/auth/validators';
 import { enabledFormFields, isFullWidthDoctorField } from '../lib/doctorFields';
 import { errorAlert } from '../lib/alerts';
+import { useScrollToTop } from '../lib/useScrollToTop';
 
 const STEPS = [
   { id: 1, label: 'Doctor Details', short: 'Details' },
@@ -34,6 +37,24 @@ function getLogoRule(formFieldConfig) {
   return { enabled, required: enabled && Boolean(logoField.required) };
 }
 
+/** Phone filter: our custom dropdown as a compact chip (caption + current value). */
+function MiniSelect({ label, value, options, onChange, align = 'left' }) {
+  return (
+    <BottomSheetSelect
+      variant="compact"
+      label={label}
+      align={align}
+      className={styles.miniSelect}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      options={options.map((o) => ({ value: o.value, label: o.label, short: o.short, colorDot: o.dot }))}
+    />
+  );
+}
+
+const themeGradient = (theme) =>
+  `linear-gradient(145deg, ${theme.headerBg || '#1a4f8b'}, ${theme.footerBg || '#143a66'})`;
+
 export default function PosterGenerator({
   formData = { name: '', contactnumber: '', clinicName: '', doctorDegree: '', dynamicFields: {} },
   setFormData,
@@ -46,8 +67,18 @@ export default function PosterGenerator({
   onSaveDoctorInitial,
   doctor = null,
   initialStep = 1,
+  // Existing-doctor poster page: no details step, only theme + preview.
+  previewOnly = false,
+  // Page title, shown in one row with the step bar.
+  heading = null,
+  // When set (no doctor picked yet), downloads are off and this text is shown instead.
+  downloadLockedMessage = '',
+  // Optional doctor dropdown shown at the top of the poster popup.
+  modalDoctorPicker = null,
 }) {
-  const [currentStep, setCurrentStep] = useState(initialStep);
+  const [currentStep, setCurrentStep] = useState(previewOnly ? 2 : initialStep);
+  // Details → Preview (and back) starts at the top of the page.
+  useScrollToTop(currentStep);
   const [isSavingInitial, setIsSavingInitial] = useState(false);
   const [activePosterIndex, setActivePosterIndex] = useState(0);
   const [carouselSlides, setCarouselSlides] = useState([]);
@@ -71,6 +102,11 @@ export default function PosterGenerator({
 
   const [selectedThemeId, setSelectedThemeId] = useState('all');
   const [themes, setThemes] = useState(POSTER_THEMES);
+
+  // Poster filters shown in the side panel.
+  const [posterFilter, setPosterFilter] = useState('all');
+  const [posterMonth, setPosterMonth] = useState('');
+  const posterCategories = usePosterCategories();
 
   useEffect(() => {
     const fetchThemes = async () => {
@@ -495,32 +531,208 @@ export default function PosterGenerator({
     }
   };
 
+  const selectAllThemes = () => {
+    setSelectedThemeId('all');
+    setActivePosterIndex(0);
+  };
+  const selectTheme = (id) => {
+    setSelectedThemeId(id);
+    setActivePosterIndex(0);
+  };
+  const changePosterFilter = (next) => {
+    setPosterFilter(next);
+    setActivePosterIndex(0);
+  };
+  const changePosterMonth = (next) => {
+    setPosterMonth(next);
+    setActivePosterIndex(0);
+  };
+
+  const doctorMeta = [doctorFields.doctorDegree, doctorFields.clinicName].filter(Boolean).join(' · ');
+  const doctorInitials =
+    String(doctorFields.doctorName || '')
+      .replace(/^Dr\.?\s*/i, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase() || 'DR';
+
+  const themeButtons = themes.map((theme) => {
+    const isSelected =
+      !showAllThemes &&
+      (theme.id === selectedThemeId ||
+        theme.name === selectedThemeId ||
+        theme.id === selectedTheme?.id);
+    return (
+      <button
+        key={theme.id || theme._id}
+        type="button"
+        className={`${styles.themeJewel} ${isSelected ? styles.themeJewelActive : ''}`}
+        onClick={() => selectTheme(theme.id || theme._id)}
+      >
+        <span
+          className={styles.jewelFace}
+          style={{
+            background: themeGradient(theme),
+            boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.18), 0 8px 18px ${theme.cardGlow || 'rgba(0,0,0,0.12)'}`,
+          }}
+        />
+        <span className={styles.jewelMeta}>
+          <span className={styles.jewelName}>{theme.name}</span>
+        </span>
+      </button>
+    );
+  });
+
+  // Phones: compact pills in the "Preview" heading row instead of a dock above the tab bar.
+  const downloadIcon = (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+  );
+  const selectedCount = selectedPosterIds.length;
+  const mobileActions = downloadLockedMessage ? null : (
+    <div className={styles.headActions}>
+      {multiSelect ? (
+        <>
+          <button type="button" className={styles.headPill} onClick={cancelMultiSelect} disabled={isGenerating}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={`${styles.headPill} ${styles.headPillPrimary}`}
+            onClick={() => handleDownloadZip('selected')}
+            disabled={isGenerating || selectedCount === 0}
+            aria-label={selectedCount ? `Download ${selectedCount} selected as ZIP` : 'Download selected as ZIP'}
+          >
+            {downloadIcon}
+            {isGenerating ? 'Preparing…' : selectedCount ? `ZIP (${selectedCount})` : 'ZIP'}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={styles.headPill}
+            onClick={startMultiSelect}
+            disabled={isGenerating}
+            aria-label="Select multiple posters"
+          >
+            Select
+          </button>
+          <button
+            type="button"
+            className={`${styles.headPill} ${styles.headPillPrimary}`}
+            onClick={() => handleDownloadZip('all')}
+            disabled={isGenerating}
+            aria-label="Download all as ZIP"
+          >
+            {downloadIcon}
+            {isGenerating ? 'Preparing…' : 'ZIP'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+
+  const downloadActions = downloadLockedMessage ? (
+    <button type="button" className={styles.primaryBtn} disabled>
+      {downloadLockedMessage}
+    </button>
+  ) : (
+    <>
+      {downloadSuccess && (
+        <span className={styles.downloadStatus}>
+          {downloadMessage || 'Download complete.'}
+        </span>
+      )}
+      {multiSelect ? (
+        <>
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            onClick={cancelMultiSelect}
+            disabled={isGenerating}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => handleDownloadZip('selected')}
+            disabled={isGenerating || selectedPosterIds.length === 0}
+          >
+            {isGenerating
+              ? 'Preparing ZIP…'
+              : selectedPosterIds.length === 0
+                ? 'Download selected as ZIP'
+                : `Download ${selectedPosterIds.length} selected as ZIP`}
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            onClick={startMultiSelect}
+            disabled={isGenerating}
+          >
+            Select multiple posters
+          </button>
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => handleDownloadZip('all')}
+            disabled={isGenerating}
+          >
+            {isGenerating ? 'Preparing ZIP…' : 'Download all as ZIP'}
+          </button>
+        </>
+      )}
+    </>
+  );
+
   return (
     <section className={styles.containerWide} id="poster-studio-section">
-      <nav className={styles.topStepper} aria-label="Poster setup steps">
-        <div className={styles.stepRow} role="tablist">
-          {STEPS.map((step) => {
-            const active = currentStep === step.id;
-            const complete = isStepComplete(step.id);
+      {(heading || !previewOnly) && (
+        <div className={`${styles.studioHead} ${currentStep === 2 ? styles.studioHeadPreview : ''}`}>
+          {heading}
+          {!previewOnly && (
+            <nav className={styles.topStepper} aria-label="Poster setup steps">
+              <div className={styles.stepRow} role="tablist">
+                {STEPS.map((step) => {
+                  const active = currentStep === step.id;
+                  const complete = isStepComplete(step.id);
 
-            return (
-              <button
-                key={step.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={`${styles.stepTab} ${active ? styles.stepTabActive : ''} ${complete ? styles.stepTabComplete : ''}`}
-                onClick={() => {
-                  if (checkCanNavigate(step.id)) setCurrentStep(step.id);
-                }}
-              >
-                <span className={styles.stepNumber}>{complete ? '✓' : step.id}</span>
-                <span className={styles.stepLabel}>{step.label}</span>
-              </button>
-            );
-          })}
+                  return (
+                    <button
+                      key={step.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`${styles.stepTab} ${active ? styles.stepTabActive : ''} ${complete ? styles.stepTabComplete : ''}`}
+                      onClick={() => {
+                        if (checkCanNavigate(step.id)) setCurrentStep(step.id);
+                      }}
+                    >
+                      <span className={styles.stepNumber}>{complete ? '✓' : step.id}</span>
+                      <span className={styles.stepLabel}>{step.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </nav>
+          )}
+          {!previewOnly && currentStep === 2 && (
+            <div className={styles.stepProgress}>
+              <span>Step 2 of 2 · Preview</span>
+              <span className={styles.stepProgressBar}><i /></span>
+            </div>
+          )}
         </div>
-      </nav>
+      )}
 
       <div className={styles.content}>
         {currentStep === 1 && (
@@ -723,114 +935,105 @@ export default function PosterGenerator({
         )}
 
         {currentStep === 2 && (
-          <div className={styles.stepContent}>
-            <div className={styles.designPreview}>
-              <div className={styles.themeBox}>
-                <div className={styles.themeBoxHeader}>
+          <div className={styles.studio}>
+            <aside className={styles.sidePanel}>
+              {!previewOnly && (
+                <div className={styles.docChip}>
+                  <span className={styles.docAvatar}>
+                    {doctorFields.logo ? <img src={resolveMediaUrl(doctorFields.logo)} alt="" /> : doctorInitials}
+                  </span>
+                  <span className={styles.docText}>
+                    <b>{doctorFields.doctorName || 'New doctor'}</b>
+                    {doctorMeta ? <small>{doctorMeta}</small> : null}
+                  </span>
+                  <button type="button" className={styles.docEdit} onClick={() => setCurrentStep(1)}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              <div className={styles.miniFilters}>
+                <MiniSelect
+                  label="Theme"
+                  value={showAllThemes ? 'all' : selectedTheme?.id || 'all'}
+                  options={[
+                    { value: 'all', label: 'All themes', short: 'All' },
+                    ...themes.map((t) => ({ value: t.id || t._id, label: t.name, dot: themeGradient(t) })),
+                  ]}
+                  onChange={(next) => (next === 'all' ? selectAllThemes() : selectTheme(next))}
+                />
+                <MiniSelect
+                  label="Category"
+                  value={posterFilter}
+                  options={[
+                    { value: 'all', label: 'All Categories', short: 'All' },
+                    ...posterCategories.map((c) => ({ value: c.name, label: c.name })),
+                  ]}
+                  onChange={changePosterFilter}
+                />
+                <MiniSelect
+                  label="Month"
+                  align="right"
+                  value={posterMonth}
+                  options={[{ value: '', label: 'Any month', short: 'Any' }, ...MONTHS.map((m) => ({ value: m, label: m }))]}
+                  onChange={changePosterMonth}
+                />
+              </div>
+
+              <div className={styles.panelGroup}>
+                <div className={styles.panelLabel}>
+                  <span>Choose theme</span>
                   <button
                     type="button"
-                    className={`${styles.allThemesBtn} ${showAllThemes ? styles.allThemesBtnActive : ''}`}
-                    onClick={() => {
-                      setSelectedThemeId('all');
-                      setActivePosterIndex(0);
-                    }}
+                    className={`${styles.panelLink} ${showAllThemes ? styles.panelLinkActive : ''}`}
+                    onClick={selectAllThemes}
                   >
                     All themes
                   </button>
-                  <h3 className={styles.themeBoxTitle}>Choose Theme</h3>
                 </div>
-                <div
-                  className={styles.themeJewels}
-                  style={{
-                    gridTemplateColumns: `repeat(${Math.max(themes.length, 1)}, minmax(68px, 1fr))`,
-                  }}
-                >
-                  {themes.map((theme) => {
-                    const isSelected =
-                      !showAllThemes &&
-                      (theme.id === selectedThemeId ||
-                        theme.name === selectedThemeId ||
-                        theme.id === selectedTheme?.id);
-                    return (
-                      <button
-                        key={theme.id || theme._id}
-                        type="button"
-                        className={`${styles.themeJewel} ${isSelected ? styles.themeJewelActive : ''}`}
-                        onClick={() => {
-                          setSelectedThemeId(theme.id || theme._id);
-                          setActivePosterIndex(0);
-                        }}
-                      >
-                        <span
-                          className={styles.jewelFace}
-                          style={{
-                            background: `linear-gradient(145deg, ${theme.headerBg || '#1a4f8b'}, ${theme.footerBg || '#143a66'})`,
-                            boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.18), 0 8px 18px ${theme.cardGlow || 'rgba(0,0,0,0.12)'}`,
-                          }}
-                        />
-                        <span className={styles.jewelMeta}>
-                          <span className={styles.jewelName}>{theme.name}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <div className={styles.themeList}>{themeButtons}</div>
               </div>
 
-              <h3 className={styles.previewHeading}>Preview</h3>
-              <PosterCarousel variant="grid" {...carouselProps} />
-            </div>
+              <div className={styles.panelGroup}>
+                <div className={styles.panelLabel}><span>Category</span></div>
+                <CategoryPills
+                  className={styles.panelCats}
+                  categories={posterCategories}
+                  value={posterFilter}
+                  onChange={changePosterFilter}
+                />
+              </div>
 
-            <div className={`${styles.navRow} ${styles.downloadRow}`}>
-              {downloadSuccess && (
-                <span className={styles.downloadStatus}>
-                  {downloadMessage || 'Download complete.'}
+              <div className={styles.panelGroup}>
+                <div className={styles.panelLabel}><span>Month</span></div>
+                <MonthSelect className={styles.panelMonth} value={posterMonth} onChange={changePosterMonth} />
+              </div>
+
+              <div className={`${styles.panelActions} ${downloadLockedMessage ? styles.panelActionsLocked : ''}`}>{downloadActions}</div>
+            </aside>
+
+            <section className={styles.studioMain}>
+              <div className={`${styles.mainHead} ${multiSelect ? styles.mainHeadSelecting : ''}`}>
+                <h3 className={styles.previewHeading}>Preview</h3>
+                <span className={styles.mainHint}>
+                  {multiSelect ? 'Tick the posters you want' : 'Tap a poster to open it'}
                 </span>
-              )}
-              {multiSelect ? (
-                <>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={cancelMultiSelect}
-                    disabled={isGenerating}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    onClick={() => handleDownloadZip('selected')}
-                    disabled={isGenerating || selectedPosterIds.length === 0}
-                  >
-                    {isGenerating
-                      ? 'Preparing ZIP…'
-                      : selectedPosterIds.length === 0
-                        ? 'Download selected as ZIP'
-                        : `Download ${selectedPosterIds.length} selected as ZIP`}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={startMultiSelect}
-                    disabled={isGenerating}
-                  >
-                    Select multiple posters
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    onClick={() => handleDownloadZip('all')}
-                    disabled={isGenerating}
-                  >
-                    {isGenerating ? 'Preparing ZIP…' : 'Download all as ZIP'}
-                  </button>
-                </>
-              )}
-            </div>
+                {mobileActions}
+                {downloadLockedMessage && <span className={styles.headLocked}>{downloadLockedMessage}</span>}
+                {downloadSuccess && !downloadLockedMessage && (
+                  <span className={styles.headStatus} role="status">
+                    {downloadMessage || 'Download complete.'}
+                  </span>
+                )}
+              </div>
+              <PosterCarousel
+                variant="grid"
+                filter={posterFilter}
+                month={posterMonth}
+                {...carouselProps}
+              />
+            </section>
           </div>
         )}
       </div>
@@ -859,7 +1062,9 @@ export default function PosterGenerator({
               gap: '16px',
               alignItems: 'center',
               boxShadow: '0 20px 50px rgba(0,0,0,0.2)',
+              maxWidth: '100%',
               maxHeight: '85vh',
+              overflowY: 'auto',
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -925,14 +1130,17 @@ export default function PosterGenerator({
             onClick={closePreview}
           >
             <div className={styles.previewModalContent} onClick={e => e.stopPropagation()}>
-              <button
-                type="button"
-                className={styles.previewClose}
-                onClick={closePreview}
-                aria-label="Close poster preview"
-              >
-                ✕
-              </button>
+              <div className={`${styles.previewTop} ${modalDoctorPicker ? styles.previewTopPicker : ''}`}>
+                {modalDoctorPicker ? <div className={styles.previewDoctor}>{modalDoctorPicker}</div> : null}
+                <button
+                  type="button"
+                  className={styles.previewClose}
+                  onClick={closePreview}
+                  aria-label="Close poster preview"
+                >
+                  ✕
+                </button>
+              </div>
 
               <div className={styles.previewPoster}>
                 <PosterPage
@@ -949,10 +1157,10 @@ export default function PosterGenerator({
                 type="button"
                 className={styles.generateBtn}
                 onClick={handleGenerateAndDownload}
-                disabled={isGenerating}
+                disabled={isGenerating || Boolean(downloadLockedMessage)}
                 style={{ padding: '16px 24px', fontSize: 16 }}
               >
-                {isGenerating ? 'Preparing…' : 'Download this poster'}
+                {downloadLockedMessage || (isGenerating ? 'Preparing…' : 'Download this poster')}
               </button>
             </div>
           </div>
