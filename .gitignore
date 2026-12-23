@@ -21,8 +21,11 @@ yarn-error.log*
 .vscode/
 .idea/
 
-# uploads
-uploads/
+# uploads: ignore everything except master poster images
+/uploads/*
+!/uploads/master_posters/
+server/uploads/
+react/uploads/
 
 # SQLite database (server/data/poster-creation.db + WAL files)
 
