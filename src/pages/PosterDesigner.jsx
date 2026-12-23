@@ -4,7 +4,6 @@ import { apiRequest } from '../lib/apiClient';
 import { sortDoctorFields } from '../lib/doctorFields';
 import { POSTER_CANVAS } from '../lib/posterFooterLayout';
 import {
-  CANVAS_RATIO,
   FIELD_MIN_H,
   FIELD_MIN_W,
   FIELD_SHAPES,
@@ -143,6 +142,8 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
   const [pickerItems, setPickerItems] = useState([]);
   const [pickerLoading, setPickerLoading] = useState(false);
 
+  // Square images are designed (and shown to users) square; everything else on the 4:5 canvas.
+  const canvasRatio = imageRatio && Math.abs(imageRatio - 1) < 0.02 ? 1 : ASPECT;
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [stageEl, setStageEl] = useState(null);
   const frameRef = useRef(null);
@@ -177,21 +178,21 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
   }, []);
 
-  // Fit the 4:5 canvas inside whatever room the stage has.
+  // Fit the poster canvas inside whatever room the stage has.
   useLayoutEffect(() => {
     if (!stageEl) return undefined;
     const measure = () => {
       const { width, height } = stageEl.getBoundingClientRect();
       const availW = Math.max(width - 48, 0);
       const availH = Math.max(height - 72, 0);
-      const frameW = Math.min(availW, availH * ASPECT);
-      setStageSize({ width: frameW, height: frameW / ASPECT });
+      const frameW = Math.min(availW, availH * canvasRatio);
+      setStageSize({ width: frameW, height: frameW / canvasRatio });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(stageEl);
     return () => observer.disconnect();
-  }, [stageEl]);
+  }, [stageEl, canvasRatio]);
 
   const standardFields = useMemo(() => doctorFields.filter((f) => f.isStandard), [doctorFields]);
   const customFields = useMemo(() => doctorFields.filter((f) => !f.isStandard), [doctorFields]);
@@ -273,7 +274,7 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
     touch();
     setShapes((prev) => ({ ...prev, [key]: shape }));
     if (isSquareShape(shape)) {
-      setRects((prev) => (prev[key] ? { ...prev, [key]: squareUp(prev[key]) } : prev));
+      setRects((prev) => (prev[key] ? { ...prev, [key]: squareUp(prev[key], canvasRatio) } : prev));
     }
   };
 
@@ -459,7 +460,7 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
         h: Math.abs(point.y - drag.start.y),
       };
       if (isSquareShape(drag.shape)) {
-        box = squareUp(box);
+        box = squareUp(box, canvasRatio);
         if (point.x < drag.start.x) box.x = drag.start.x - box.w;
         if (point.y < drag.start.y) box.y = drag.start.y - box.h;
       }
@@ -488,15 +489,15 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
       const maxW = growsRight ? 1 - anchorX : anchorX;
       const maxH = growsDown ? 1 - anchorY : anchorY;
       const side = clamp(
-        Math.min(Math.abs(point.x - anchorX), Math.abs(point.y - anchorY) / CANVAS_RATIO),
+        Math.min(Math.abs(point.x - anchorX), Math.abs(point.y - anchorY) / canvasRatio),
         FIELD_MIN_W,
-        Math.min(maxW, maxH / CANVAS_RATIO)
+        Math.min(maxW, maxH / canvasRatio)
       );
       updateRect(drag.key, {
         x: round(growsRight ? anchorX : anchorX - side),
-        y: round(growsDown ? anchorY : anchorY - side * CANVAS_RATIO),
+        y: round(growsDown ? anchorY : anchorY - side * canvasRatio),
         w: round(side),
-        h: round(side * CANVAS_RATIO),
+        h: round(side * canvasRatio),
       });
       return;
     }
@@ -603,7 +604,7 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
   ];
   const monthOptions = MONTHS.map((m) => ({ label: m, value: m }));
 
-  const ratioWarning = Boolean(imageRatio) && Math.abs(imageRatio - ASPECT) > 0.02;
+  const ratioWarning = Boolean(imageRatio) && Math.abs(imageRatio - canvasRatio) > 0.02;
   const frameStyle = { width: stageSize.width, height: stageSize.height, containerType: 'size' };
 
   const pickerModal = (
@@ -754,7 +755,7 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
           <div className={styles.panelScroll}>
             {ratioWarning && (
               <p className={styles.ratioNote} role="note">
-                This image is not 4:5, so users will see it cropped to fit. What you see on the poster is what they get.
+                This image is not 4:5 or square, so users will see it cropped to fit. What you see on the poster is what they get.
               </p>
             )}
             <section className={styles.group}>
@@ -849,7 +850,7 @@ export default function PosterDesigner({ onClose, onSaved, categories = [], them
                 <path d="M21 15l-5-5L5 21" />
               </svg>
               <strong>Import a poster image</strong>
-              <span>Use a poster without any doctor details on it. It is shown at the 4:5 size users see.</span>
+              <span>Use a poster without any doctor details on it. Use a 4:5 or square image; it is shown the way users see it.</span>
             </button>
           ) : (
             <>

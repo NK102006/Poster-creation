@@ -1,58 +1,13 @@
-import { resolveMediaUrl } from '../lib/mediaUrl';
 import { appPath } from '../lib/appPath';
-import { useEffect, useRef, useState } from 'react';
-import DataTable from 'datatables.net-dt';
+import { useState } from 'react';
 import 'datatables.net-dt/css/dataTables.dataTables.css';
-import JSZip from 'jszip';
-import { apiRequest, API_BASE_URL } from '../lib/apiClient';
+import { apiRequest } from '../lib/apiClient';
 import { canAccessPage, clearAuth, readAuth, writeAuth } from '../lib/authSession';
 import StaffLogin from './StaffLogin';
 import { validatePassword } from '../features/auth/validators';
 import UsersDoctorsBoard from './UsersDoctorsBoard';
 import styles from './AdminPortal.module.css';
-import { errorAlert } from '../lib/alerts';
 import BrandIcon from '../components/BrandIcon';
-
-function getItemId(item) {
-  return item?.id || item?._id || '';
-}
-
-const safeFilePart = (str, fallback) => {
-  const safe = String(str || '').replace(/[^a-z0-9]/gi, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
-  return safe || fallback;
-};
-
-const inferPosterKind = (poster) => poster.kind || 'education';
-const posterExtension = (poster, kind) => {
-  if (kind === 'video') return 'mp4';
-  if (poster.image && poster.image.startsWith('data:image/png')) return 'png';
-  return 'jpg';
-};
-
-const addFileToZip = async (zip, path, urlOrData) => {
-  if (!urlOrData) return;
-  if (urlOrData.startsWith('data:')) {
-    const [, base64 = ''] = urlOrData.split(',', 2);
-    if (base64) zip.file(path, base64, { base64: true });
-  } else {
-    try {
-      const res = await fetch(resolveMediaUrl(urlOrData));
-      if (res.ok) zip.file(path, await res.blob());
-    } catch (err) {
-      console.warn('Failed to fetch file for zip:', urlOrData, err);
-    }
-  }
-};
-
-function formatLabel(key) {
-  if (key === 'empid') return 'Employee ID';
-  if (key === 'contactnumber') return 'Contact Number';
-  if (key === 'clinicName') return 'Clinic / Hospital';
-  if (key === 'doctorDegree') return 'Degree';
-  if (key === 'password') return 'Password';
-  if (key === 'createdAt') return 'Created';
-  return key.charAt(0).toUpperCase() + key.slice(1);
-}
 
 export default function AdminPortal() {
   const [auth, setAuth] = useState(() => readAuth('admin'));
@@ -60,7 +15,6 @@ export default function AdminPortal() {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginFieldErrors, setLoginFieldErrors] = useState({});
-  const [exportError, setExportError] = useState('');
   const [boardContext, setBoardContext] = useState({ backLabel: '', onNavigateBack: null });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -100,81 +54,6 @@ export default function AdminPortal() {
     setLoginError('');
     setLoginFieldErrors({});
     apiRequest('/logout', { method: 'POST' }).catch(() => {});
-  };
-
-  const handleExportAll = async () => {
-    try {
-      const [users, doctors] = await Promise.all([
-        apiRequest('/admin/collections/users'),
-        apiRequest('/admin/collections/doctors')
-      ]);
-
-      if ((!users || users.length === 0) && (!doctors || doctors.length === 0)) {
-        setExportError('No data available to export');
-        setTimeout(() => setExportError(''), 3000);
-        return;
-      }
-
-      const zip = new JSZip();
-
-      for (const user of users) {
-        const userFolderName = safeFilePart(user.empid || user.id, `User_${user.id}`);
-        const userFolder = zip.folder(userFolderName);
-        const userDoctors = doctors.filter(d => d.ownerUser === user.id);
-        
-        for (const doctor of userDoctors) {
-          const docFolderName = safeFilePart(doctor.name, `Doctor_${doctor.id}`);
-          const docFolder = userFolder.folder(docFolderName);
-          
-          if (doctor.logo) {
-            await addFileToZip(docFolder, `logos/${docFolderName}.png`, doctor.logo);
-          }
-          
-          const counts = { education: 0, festival: 0, video: 0 };
-          for (const poster of doctor.posters || []) {
-            const kind = inferPosterKind(poster);
-            counts[kind] += 1;
-            const ext = posterExtension(poster, kind);
-            const label = safeFilePart(poster.label, `poster-${counts[kind]}`);
-            const filename = `${kind}/${label}.${ext}`;
-            await addFileToZip(docFolder, filename, poster.image);
-          }
-        }
-      }
-      
-      const unassigned = doctors.filter(d => !d.ownerUser);
-      if (unassigned.length > 0) {
-        const unassignedFolder = zip.folder('Unassigned_Doctors');
-        for (const doctor of unassigned) {
-          const docFolderName = safeFilePart(doctor.name, `Doctor_${doctor.id}`);
-          const docFolder = unassignedFolder.folder(docFolderName);
-          
-          if (doctor.logo) {
-            await addFileToZip(docFolder, `logos/${docFolderName}.png`, doctor.logo);
-          }
-          
-          const counts = { education: 0, festival: 0, video: 0 };
-          for (const poster of doctor.posters || []) {
-            const kind = inferPosterKind(poster);
-            counts[kind] += 1;
-            const ext = posterExtension(poster, kind);
-            const label = safeFilePart(poster.label, `poster-${counts[kind]}`);
-            const filename = `${kind}/${label}.${ext}`;
-            await addFileToZip(docFolder, filename, poster.image);
-          }
-        }
-      }
-
-      const blob = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'All_Employees_And_Doctors.zip';
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      errorAlert(err.message, 'Export failed');
-    }
   };
 
   if (!isLoggedIn) {
@@ -267,7 +146,6 @@ export default function AdminPortal() {
             </button>
           </div>
         </header>
-        {exportError && <p className={styles.error} style={{ margin: '16px 24px 0' }}>{exportError}</p>}
         <section className={styles.panel}>
           <UsersDoctorsBoard
             showAdminColumn={auth.role === 'superadmin'}

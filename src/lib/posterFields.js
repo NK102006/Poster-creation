@@ -2,7 +2,7 @@ import { resolveMediaUrl } from './mediaUrl';
 
 /** Shared helpers for doctor fields placed on a poster by the designer. */
 
-// Placed rectangles are fractions (0-1) of the 4:5 poster canvas.
+// Placed rectangles are fractions (0-1) of the poster canvas (4:5, or 1:1 for square images).
 export const FIELD_MIN_W = 0.03;
 export const FIELD_MIN_H = 0.02;
 
@@ -19,14 +19,20 @@ export const FIELD_SHAPES = [
 // A box that is square on the 1080 x 1350 canvas has h = w * 0.8 as fractions.
 export const CANVAS_RATIO = 1080 / 1350;
 
+/** Square poster images keep their shape; every other image is shown on the 4:5 canvas. */
+export function canvasRatioFor(img) {
+  if (!img?.naturalWidth || !img?.naturalHeight) return CANVAS_RATIO;
+  return Math.abs(img.naturalWidth / img.naturalHeight - 1) < 0.02 ? 1 : CANVAS_RATIO;
+}
+
 export function isSquareShape(shape) {
   return shape === 'circle' || shape === 'square';
 }
 
 /** Shrinks a rectangle (keeping its top-left) so it is square on the canvas. */
-export function squareUp(rect) {
-  const side = Math.min(rect.w, rect.h / CANVAS_RATIO);
-  return { ...rect, w: side, h: side * CANVAS_RATIO };
+export function squareUp(rect, ratio = CANVAS_RATIO) {
+  const side = Math.min(rect.w, rect.h / ratio);
+  return { ...rect, w: side, h: side * ratio };
 }
 
 export function shapeRadius(shape) {
@@ -68,7 +74,7 @@ export function chooseTextColor(backgroundLuminance, themeColor) {
 export function createImageSampler(img) {
   try {
     const width = 216;
-    const height = 270;
+    const height = Math.round(width / canvasRatioFor(img));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;

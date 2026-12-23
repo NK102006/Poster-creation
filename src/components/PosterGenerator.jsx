@@ -1,5 +1,5 @@
 import { resolveMediaUrl } from '../lib/mediaUrl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import { POSTER_THEMES } from './Poster';
@@ -231,7 +231,6 @@ export default function PosterGenerator({
       }
     } else {
       const hasName = Boolean(formData.name?.trim());
-      const hasContact = Boolean(formData.contactnumber?.trim());
       const hasClinic = Boolean(formData.clinicName?.trim());
       const hasDegree = Boolean(formData.doctorDegree?.trim());
 
@@ -501,8 +500,6 @@ export default function PosterGenerator({
         let firstBlob;
         const firstLabel = pack[0].label || 'Poster-1';
         const firstKind = pack[0].kind || 'master';
-        const firstMonth = pack[0].month || '';
-        const firstSaveMeta = { kind: firstKind, label: firstLabel, month: firstMonth };
         if (pack[0].kind === 'video') {
           const res = await fetch(resolveMediaUrl(pack[0].videoUrl));
           firstBlob = await res.blob();

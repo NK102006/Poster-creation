@@ -1,4 +1,4 @@
-import { posterImageUrl } from '../lib/posterFields';
+import { canvasRatioFor, posterImageUrl } from '../lib/posterFields';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mapThemeToRiskFactor, themePageStyle } from '../lib/posterExport';
 import { apiRequest } from '../lib/apiClient';
@@ -68,6 +68,8 @@ export function PosterPage({
   theme,
   doctorFields,
 }) {
+  const [squareImage, setSquareImage] = useState(''); // the image known to be square, if any
+
   if (poster.template === 'risk-factor') {
     return (
       <div
@@ -107,15 +109,18 @@ export function PosterPage({
   const rawImage = poster.image || poster.src || poster.imageUrl;
   if (rawImage) {
     const imageSrc = posterImageUrl(rawImage);
+    const isSquare = squareImage === imageSrc;
     return (
       <div
         className={`${styles.blankPage} ${styles.componentPage}`}
-        style={{ ...pageStyle, position: 'relative', overflow: 'hidden' }}
+        style={{ ...pageStyle, position: 'relative', overflow: 'hidden', ...(isSquare ? { aspectRatio: '1 / 1' } : null) }}
+        data-square={isSquare ? '' : undefined}
         id={isCaptureTarget ? 'doctor-poster-capture' : undefined}
       >
         <img
           src={imageSrc}
           alt={label}
+          onLoad={(e) => setSquareImage(canvasRatioFor(e.currentTarget) === 1 ? imageSrc : '')}
           style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
           crossOrigin="anonymous"
         />

@@ -71,17 +71,16 @@
 .fan {
   grid-area: fan;
   position: relative;
-  width: min(100%, 300px);
-  aspect-ratio: 300 / 170;
+  width: min(100%, 310px);
+  aspect-ratio: 2 / 1;
   margin: 18px auto 4px;
   pointer-events: none;
 }
 
 .fanPoster {
   position: absolute;
-  width: 38%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
+  width: 41%;
+  overflow: hidden;
   border-radius: 10px;
   border: 3px solid rgba(255, 255, 255, 0.9);
   background: #fff;
@@ -89,9 +88,30 @@
   user-select: none;
 }
 
-.fanPoster:nth-child(1) { left: 4%; top: 12%; transform: rotate(-8deg); z-index: 1; }
-.fanPoster:nth-child(2) { left: 31%; top: 0; z-index: 2; }
-.fanPoster:nth-child(3) { left: 58%; top: 10%; transform: rotate(7deg); z-index: 3; }
+.fanPoster img {
+  display: block;
+  width: 100%;
+}
+
+.fanPoster > img {
+  height: auto;
+  aspect-ratio: auto 1 / 1; /* the poster's own shape, so nothing is cropped */
+}
+
+/* Laid out at 4x and scaled down, so the small text keeps its real proportions. */
+.fanFields {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 400%;
+  height: 400%;
+  transform: scale(0.25);
+  transform-origin: 0 0;
+}
+
+.fanPoster:nth-child(1) { left: 3%; top: 11%; transform: rotate(-8deg); z-index: 1; }
+.fanPoster:nth-child(2) { left: 29.5%; top: 3%; z-index: 2; }
+.fanPoster:nth-child(3) { left: 56%; top: 10%; transform: rotate(7deg); z-index: 3; }
 
 .fan1 .fanPoster { left: 31%; top: 0; transform: none; }
 .fan2 .fanPoster:nth-child(1) { left: 16%; }
@@ -304,8 +324,7 @@
   }
 
   .fan {
-    width: min(100%, 460px);
-    aspect-ratio: 460 / 300;
+    width: min(100%, 490px);
     margin: 0 0 0 auto;
   }
 

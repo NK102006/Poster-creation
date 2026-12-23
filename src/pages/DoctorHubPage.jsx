@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StudioShell from '../components/StudioShell';
+import PosterFieldsOverlay from '../components/PosterFieldsOverlay';
+import demoDoctorPhoto from '../assets/demo-doctor.jpg';
 import { apiRequest } from '../lib/apiClient';
 import { upcomingHealthDays } from '../lib/healthDays';
 import styles from './DoctorHubPage.module.css';
 
 const SLIDE_MS = 6000;
+// Sample doctor shown on the banner posters only; never saved anywhere.
+const DEMO_DOCTOR = {
+  name: 'Dr. Arjun Mehta',
+  clinicName: 'City Care Clinic',
+  doctorDegree: 'MBBS, MD',
+  contactnumber: '9000000000',
+  logo: demoDoctorPhoto,
+};
 const DESKTOP_QUERY = '(min-width: 768px)';
 
 function greeting(date) {
@@ -127,8 +137,7 @@ export default function DoctorHubPage({
     apiRequest('/posters')
       .then((res) => {
         if (!alive) return;
-        const imgs = (res?.posters || []).map((p) => p.posterlink).filter(Boolean).slice(0, 3);
-        setHeroPosters(imgs);
+        setHeroPosters((res?.posters || []).filter((p) => p.posterlink).slice(0, 3));
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -147,8 +156,13 @@ export default function DoctorHubPage({
 
         {heroPosters.length > 0 && (
           <div className={`${styles.fan} ${styles[`fan${heroPosters.length}`]}`} aria-hidden="true">
-            {heroPosters.map((src, i) => (
-              <img key={i} src={src} alt="" className={styles.fanPoster} draggable="false" />
+            {heroPosters.map((poster) => (
+              <div key={poster._id} className={styles.fanPoster}>
+                <img src={poster.posterlink} alt="" draggable="false" />
+                <div className={styles.fanFields}>
+                  <PosterFieldsOverlay fields={poster.fields} values={DEMO_DOCTOR} />
+                </div>
+              </div>
             ))}
           </div>
         )}

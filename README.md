@@ -13,8 +13,7 @@ root for doctorly.in (the directory name and URL are case-sensitive):
 ```bash
 git clone https://github.com/NK102006/Poster-creation-project.git Poster-Creater
 cd Poster-Creater
-cp .env.example .env
-# Edit .env and set SESSION_SECRET to a long random value.
+# Create .env with NODE_ENV=production and SESSION_SECRET=<a long random value>.
 npm ci
 npm ci --prefix server
 npm run build
@@ -67,8 +66,7 @@ by Git and persist across builds. Back them up separately.
 ```bash
 npm ci
 npm ci --prefix server
-cp .env.example .env
-# Set COOKIE_SECURE=false and NODE_ENV=development for local HTTP.
+# Create .env with COOKIE_SECURE=false and NODE_ENV=development for local HTTP.
 npm start
 # In another terminal:
 npm run dev

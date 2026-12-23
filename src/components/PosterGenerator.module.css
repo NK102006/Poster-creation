@@ -505,6 +505,10 @@
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
 }
 
+.previewPoster:has([data-square]) {
+  aspect-ratio: 1;
+}
+
 /* ---------- Tablet & desktop ---------- */
 @media (min-width: 768px) {
   .stepContent {

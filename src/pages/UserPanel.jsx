@@ -7,7 +7,7 @@ import StaffLogin from './StaffLogin';
 import StudioShell from '../components/StudioShell';
 import Datepicker from '../components/DatePicker';
 import { sanitizePhoneInput, validatePassword, validatePhoneNumber } from '../features/auth/validators';
-import { enabledFormFields, isFullWidthDoctorField } from '../lib/doctorFields';
+import { enabledFormFields } from '../lib/doctorFields';
 import styles from './AdminPortal.module.css';
 import { confirmDialog } from '../lib/alerts';
 import ModalPortal from '../components/ModalPortal';
@@ -15,13 +15,6 @@ import ModalPortal from '../components/ModalPortal';
 import { mountCustomLengthMenu } from '../lib/dtLengthSelect';
 function getItemId(item) {
   return item?.id || item?._id || '';
-}
-
-function formatLabel(key) {
-  if (key === 'contactnumber') return 'Whatsapp number';
-  if (key === 'clinicName') return 'Clinic / Hospital';
-  if (key === 'doctorDegree') return 'Degree';
-  return key.charAt(0).toUpperCase() + key.slice(1);
 }
 
 function dateInRange(value, fromStr, toStr) {
@@ -626,7 +619,6 @@ export default function UserPanel({
                 {enabledFormFields(doctorFields).map((field) => {
                   const isDynamic = !field.isStandard;
                   const value = isDynamic ? (formData.dynamicFields?.[field.key] ?? '') : (formData[field.key] ?? '');
-                  const fullWidth = isFullWidthDoctorField(field);
 
                   return (
                     <label key={field.key} className={styles.field}>

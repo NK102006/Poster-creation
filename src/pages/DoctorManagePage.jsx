@@ -247,24 +247,6 @@ export default function DoctorManagePage({
     }
   };
 
-  const handleDownloadPoster = async (poster) => {
-    if (!poster?.image) return;
-    try {
-      const link = document.createElement('a');
-      link.href = poster.image;
-      link.download = `Poster_${(doctor?.name || 'doctor').replace(/\s+/g, '_')}.jpg`;
-      link.click();
-
-      const res = await apiRequest(`/doctors/${doctorId}/download`, {
-        method: 'POST',
-        body: { posterId: poster.id === 'legacy' ? undefined : poster.id },
-      });
-      setDoctor(res.doctor);
-    } catch (err) {
-      setError(err.message || 'Download tracking failed');
-    }
-  };
-
   const handleLogoChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;

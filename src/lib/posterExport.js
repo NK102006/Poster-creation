@@ -7,6 +7,7 @@ import RiskFactorPoster from '../components/RiskFactorPoster';
 import PosterFooterOverlay from '../components/PosterFooterOverlay';
 import PosterFieldsOverlay from '../components/PosterFieldsOverlay';
 import { POSTER_CANVAS } from './posterFooterLayout';
+import { canvasRatioFor } from './posterFields';
 
 export function mapThemeToRiskFactor(themeId) {
   switch (themeId) {
@@ -94,20 +95,26 @@ export async function renderRiskFactorPosterBlob(fields) {
 }
 
 export async function renderMasterPosterBlob(poster, fields) {
+  const rawImage = poster.image || poster.src || poster.imageUrl || '';
+  const imgUrl = resolveMediaUrl(rawImage);
+  // Square posters are exported square; a failed load is reported by waitForImages below.
+  const probe = new Image();
+  probe.src = imgUrl;
+  await probe.decode().catch(() => {});
+  const height = Math.round(POSTER_CANVAS.width / canvasRatioFor(probe));
+
   const host = document.createElement('div');
   host.style.cssText =
-    `position:fixed;left:-10000px;top:0;width:${POSTER_CANVAS.width}px;height:${POSTER_CANVAS.height}px;pointer-events:none;opacity:0;`;
+    `position:fixed;left:-10000px;top:0;width:${POSTER_CANVAS.width}px;height:${height}px;pointer-events:none;opacity:0;`;
   document.body.appendChild(host);
 
   const root = createRoot(host);
-  const rawImage = poster.image || poster.src || poster.imageUrl || '';
-  const imgUrl = resolveMediaUrl(rawImage);
 
   root.render(
     createElement('div', {
       style: {
         width: `${POSTER_CANVAS.width}px`,
-        height: `${POSTER_CANVAS.height}px`,
+        height: `${height}px`,
         position: 'relative',
         overflow: 'hidden',
         background: '#fff',
