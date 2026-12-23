@@ -34,3 +34,5 @@ uploads/
 # tool caches
 .vite/
 .gemini/
+
+design-previews/
